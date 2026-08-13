@@ -1,0 +1,18 @@
+package com.example.opios.presentation.services
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.opios.presentation.common.AppTopBar
+
+@Composable
+fun ServicesScreen() {
+    Column(modifier = Modifier.fillMaxSize()) {
+        AppTopBar(title = "Сервисы")
+        Text(text = "Экран Сервисов (скоро)", modifier = Modifier.padding(16.dp))
+    }
+}
