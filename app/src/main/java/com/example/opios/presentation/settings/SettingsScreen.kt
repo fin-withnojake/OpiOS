@@ -12,7 +12,7 @@ import com.example.opios.presentation.common.AppTopBar
 @Composable
 fun SettingsScreen() {
     Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(title = "Сервисы")
-        Text(text = "Экран Сервисов (скоро)", modifier = Modifier.padding(16.dp))
+        AppTopBar(title = "Настройки")
+        Text(text = "Экран Настроек (скоро)", modifier = Modifier.padding(16.dp))
     }
 }

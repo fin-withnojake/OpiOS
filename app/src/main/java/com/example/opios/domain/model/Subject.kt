@@ -12,6 +12,7 @@ data class Subject(
     val name: String,
     val examType: String,
     val grade: String,
+    val teacher: String = "",
     val details: List<DetailItem>
 )
 

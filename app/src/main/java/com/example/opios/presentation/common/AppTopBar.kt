@@ -1,5 +1,12 @@
 package com.example.opios.presentation.common
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -20,20 +29,58 @@ fun AppTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {}
 ) {
+    val isMainScreen = onBack == null
+
     TopAppBar(
-        modifier = modifier,
-        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(115.dp),
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        title = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 34.dp),
+                contentAlignment = if (isMainScreen) Alignment.CenterStart else Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = MaterialTheme.typography.titleLarge.fontSize * 1.5
+                    ),
+                    modifier = Modifier.padding(
+                        start = if (isMainScreen) 16.dp else 0.dp
+                    )
+                )
+            }
+        },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Назад"
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(start = 8.dp, top = 34.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Назад"
+                        )
+                    }
                 }
             }
         },
-        actions = { actions() },
+        actions = {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(end = 8.dp, top = 34.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                actions()
+            }
+        },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground,

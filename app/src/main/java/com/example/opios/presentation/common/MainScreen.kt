@@ -1,23 +1,27 @@
 package com.example.opios.presentation.common
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import com.example.opios.presentation.common.AppBottomBar
 import com.example.opios.presentation.marks.MarksScreen
 import com.example.opios.presentation.reference.ReferenceScreen
 import com.example.opios.presentation.schedule.ScheduleScreen
 import com.example.opios.presentation.services.ServicesScreen
+import com.example.opios.presentation.settings.SettingsScreen
 
 sealed class Screen(val route: String, val label: String) {
     object Marks : Screen("marks", "Зачётка")
     object Schedule : Screen("schedule", "Расписание")
     object Reference : Screen("reference", "Справочник")
     object Services : Screen("services", "Сервисы")
+    object Settings : Screen("settings", "Настройки")
 }
 
 @Composable
@@ -27,7 +31,8 @@ fun MainScreen() {
         Screen.Marks,
         Screen.Schedule,
         Screen.Reference,
-        Screen.Services
+        Screen.Services,
+        Screen.Settings
     )
 
     Scaffold(
@@ -37,13 +42,47 @@ fun MainScreen() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Marks.route,
-            modifier = Modifier.padding(innerPadding)
+            startDestination = Screen.Reference.route,
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None }
         ) {
-            composable(Screen.Marks.route) { MarksScreen() }
-            composable(Screen.Schedule.route) { ScheduleScreen() }
-            composable(Screen.Reference.route) { ReferenceScreen() }
-            composable(Screen.Services.route) { ServicesScreen() }
+            navigation(
+                route = Screen.Marks.route,
+                startDestination = "marks_main"
+            ) {
+                composable("marks_main") { MarksScreen() }
+            }
+
+            navigation(
+                route = Screen.Schedule.route,
+                startDestination = "schedule_main"
+            ) {
+                composable("schedule_main") { ScheduleScreen() }
+            }
+
+            navigation(
+                route = Screen.Reference.route,
+                startDestination = "reference_main"
+            ) {
+                composable("reference_main") { ReferenceScreen() }
+            }
+
+            navigation(
+                route = Screen.Services.route,
+                startDestination = "services_main"
+            ) {
+                composable("services_main") { ServicesScreen() }
+            }
+
+            navigation(
+                route = Screen.Settings.route,
+                startDestination = "settings_main"
+            ) {
+                composable("settings_main") { SettingsScreen() }
+            }
         }
     }
 }

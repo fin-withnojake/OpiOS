@@ -27,6 +27,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    )
+        }
+
         setContent {
             OpiOSTheme {
                 Surface(
@@ -42,14 +53,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent(preferencesManager: PreferencesManager) {
-    // Синхронно читаем флаг и сохраняем в состояние
     var onboardingCompleted by remember { mutableStateOf(preferencesManager.isOnboardingCompleted()) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Главный экран всегда виден
         MainScreen()
 
-        // Онбординг поверх, если ещё не пройден
         if (!onboardingCompleted) {
             val factory = OnboardingViewModelFactory(preferencesManager)
             val viewModel: OnboardingViewModel = viewModel(factory = factory)
@@ -57,7 +65,6 @@ fun AppContent(preferencesManager: PreferencesManager) {
                 viewModel = viewModel,
                 onComplete = {
                     viewModel.finish()
-                    // Обновляем состояние, чтобы скрыть онбординг
                     onboardingCompleted = true
                 }
             )

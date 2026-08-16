@@ -27,12 +27,16 @@ fun AppBottomBar(
                 label = { Text(screen.label) },
                 selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                 onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+                    if (navController.currentDestination?.parent?.route == screen.route) {
+                        navController.navigate(screen.route) {
+                            popUpTo(screen.route) { inclusive = false }
+                            launchSingleTop = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
+                    } else {
+                        navController.navigate(screen.route) {
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 }
             )

@@ -14,6 +14,7 @@ val mockSemesters = listOf(
                 name = "Математика",
                 examType = "Экзамен",
                 grade = "54",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Экзамен", "Экзамен", "54", "2025-06-15"),
                     DetailItem("Лабораторная №1", "Лабораторная", "20", "2025-04-10"),
@@ -26,6 +27,7 @@ val mockSemesters = listOf(
                 name = "Учебно-исследовательская работа студента",
                 examType = "Зачёт",
                 grade = "38.5",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Зачёт", "Зачёт", "38.5", "2025-06-20"),
                     DetailItem("Промежуточный отчёт", "Отчёт", "15", "2025-05-01"),
@@ -37,6 +39,7 @@ val mockSemesters = listOf(
                 name = "Физическая культура",
                 examType = "Зачёт",
                 grade = "75",
+                teacher = "zaloopkin",
                 details = listOf(
                     DetailItem("Зачёт", "Зачёт", "75", "2025-06-01"),
                     DetailItem("Нормативы", "Тест", "40", "2025-04-15"),
@@ -48,6 +51,7 @@ val mockSemesters = listOf(
                 name = "Иностранный язык в профессиональной деятельности",
                 examType = "Зачёт",
                 grade = "76",
+                teacher = "popkin",
                 details = listOf(
                     DetailItem("Зачёт", "Зачёт", "76", "2025-06-10"),
                     DetailItem("Лексический тест", "Тест", "30", "2025-04-05"),
@@ -60,6 +64,7 @@ val mockSemesters = listOf(
                 name = "Креативные технологии",
                 examType = "Экзамен",
                 grade = "5А",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Экзамен", "Экзамен", "5А", "2025-06-18"),
                     DetailItem("Проект", "Курсовая", "45", "2025-05-30"),
@@ -90,6 +95,7 @@ val mockSemesters = listOf(
                 name = "Дискретная математика",
                 examType = "Экзамен",
                 grade = "92",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Экзамен", "Экзамен", "92", "2024-12-22"),
                     DetailItem("Контрольная работа", "Контрольная", "40", "2024-11-20"),
@@ -102,6 +108,7 @@ val mockSemesters = listOf(
                 name = "Введение в специальность",
                 examType = "Зачёт",
                 grade = "Зачтено",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Зачёт", "Зачёт", "Зачтено", "2024-12-18"),
                     DetailItem("Реферат", "Реферат", "45", "2024-11-10")
@@ -118,6 +125,7 @@ val mockSemesters = listOf(
                 name = "Математический анализ",
                 examType = "Экзамен",
                 grade = "71",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Экзамен", "Экзамен", "71", "2024-06-10"),
                     DetailItem("Контрольная работа №1", "Контрольная", "25", "2024-04-15"),
@@ -130,6 +138,7 @@ val mockSemesters = listOf(
                 name = "Физика (общая)",
                 examType = "Экзамен",
                 grade = "83",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Экзамен", "Экзамен", "83", "2024-06-15"),
                     DetailItem("Лабораторная работа №1", "Лабораторная", "35", "2024-04-20"),
@@ -142,6 +151,7 @@ val mockSemesters = listOf(
                 name = "Иностранный язык (английский)",
                 examType = "Зачёт",
                 grade = "85",
+                teacher = "poopkin",
                 details = listOf(
                     DetailItem("Зачёт", "Зачёт", "85", "2024-06-01"),
                     DetailItem("Тест №1", "Тест", "30", "2024-04-10"),
