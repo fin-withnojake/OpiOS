@@ -31,8 +31,8 @@ fun MainScreen() {
         Screen.Marks,
         Screen.Schedule,
         Screen.Reference,
-        Screen.Services,
-        Screen.Settings
+        Screen.Services
+        // Screen.Settings — убрали из нижней навигации
     )
 
     Scaffold(
@@ -42,7 +42,7 @@ fun MainScreen() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Reference.route,
+            startDestination = Screen.Services.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
@@ -74,14 +74,19 @@ fun MainScreen() {
                 route = Screen.Services.route,
                 startDestination = "services_main"
             ) {
-                composable("services_main") { ServicesScreen() }
+                composable("services_main") {
+                    ServicesScreen(navController = navController)
+                }
             }
 
+            // Настройки — отдельный экран, не в нижней навигации
             navigation(
                 route = Screen.Settings.route,
                 startDestination = "settings_main"
             ) {
-                composable("settings_main") { SettingsScreen() }
+                composable("settings_main") {
+                    SettingsScreen(navController = navController)
+                }
             }
         }
     }

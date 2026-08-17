@@ -9,7 +9,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import com.example.opios.presentation.common.AppTopBar
+import com.example.opios.presentation.common.Screen
 import com.example.opios.presentation.services.components.MainServicesView
 import com.example.opios.presentation.services.sections.GroupmateDetailSection
 import com.example.opios.presentation.services.sections.GroupmatesSection
@@ -18,6 +20,7 @@ import com.example.opios.presentation.services.sections.TeachersSection
 
 @Composable
 fun ServicesScreen(
+    navController: NavController,
     viewModel: ServicesViewModel = viewModel()
 ) {
     val currentView by viewModel.currentView.collectAsState()
@@ -27,13 +30,14 @@ fun ServicesScreen(
     val selectedGroupmate by viewModel.selectedGroupmate.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Верхняя панель
         when (currentView) {
             ServiceView.Main -> {
                 AppTopBar(
                     title = "Сервисы",
                     actions = {
-                        IconButton(onClick = { /* открыть настройки */ }) {
+                        IconButton(onClick = {
+                            navController.navigate(Screen.Settings.route)
+                        }) {
                             Icon(Icons.Default.Settings, contentDescription = "Настройки")
                         }
                     }
@@ -65,7 +69,6 @@ fun ServicesScreen(
             }
         }
 
-        // Контент
         when (currentView) {
             ServiceView.Main -> {
                 MainServicesView(

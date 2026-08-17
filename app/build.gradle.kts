@@ -51,6 +51,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.datastore:datastore-preferences:1.1.0")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.androidx.benchmark.traceprocessor)
 
     // Navigation
     implementation(libs.androidx.navigation.compose)
