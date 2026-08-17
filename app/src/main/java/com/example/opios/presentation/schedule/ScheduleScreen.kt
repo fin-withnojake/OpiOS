@@ -16,15 +16,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.example.opios.presentation.common.AppTopBar
-import com.example.opios.presentation.schedule.components.CalendarDialog
+import com.example.opios.presentation.schedule.sections.CalendarDialog
 import com.example.opios.presentation.schedule.components.DaySection
-import com.example.opios.presentation.schedule.components.SearchDialog
+import com.example.opios.presentation.schedule.sections.SearchDialog
+import com.example.opios.presentation.schedule.utils.clearTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.*
+
 
 @Composable
 fun ScheduleScreen(
@@ -37,12 +42,12 @@ fun ScheduleScreen(
 
     var showCalendarDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedDate) {
         selectedDate?.let { date ->
             val index = displayedDays.indexOfFirst { it.date.timeInMillis == date.timeInMillis }
             if (index != -1) {
-                delay(50)
                 listState.animateScrollToItem(index)
             }
         }
@@ -65,15 +70,48 @@ fun ScheduleScreen(
             }
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 8.dp)
-        ) {
-            items(displayedDays) { day ->
-                DaySection(day)
-            }
-        }
+        // Pull-to-refresh через SwipeRefreshLayout
+        AndroidView(
+            factory = { context ->
+                SwipeRefreshLayout(context).apply {
+                    setOnRefreshListener {
+                        coroutineScope.launch {
+                            isRefreshing = true
+                            delay(1500L)
+                            viewModel.resetToToday()
+                            isRefreshing = false
+                        }
+                    }
+
+                    // Блокируем свайп, если список не в начале
+                    setOnChildScrollUpCallback { _, _ ->
+                        // Возвращаем true, если прокрутка возможна (т.е. не в начале)
+                        val firstVisible = listState.firstVisibleItemIndex
+                        val offset = listState.firstVisibleItemScrollOffset
+                        firstVisible > 0 || offset > 0
+                    }
+
+                    val composeView = ComposeView(context).apply {
+                        setContent {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(vertical = 8.dp)
+                            ) {
+                                items(displayedDays) { day ->
+                                    DaySection(day)
+                                }
+                            }
+                        }
+                    }
+                    addView(composeView)
+                }
+            },
+            update = { view ->
+                view.isRefreshing = isRefreshing
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
     if (showCalendarDialog) {
@@ -102,7 +140,6 @@ fun ScheduleScreen(
                 val dayIndex = displayedDays.indexOfFirst { it.date.timeInMillis == result.date.timeInMillis }
                 if (dayIndex != -1) {
                     coroutineScope.launch {
-                        delay(50)
                         listState.animateScrollToItem(dayIndex)
                     }
                 }

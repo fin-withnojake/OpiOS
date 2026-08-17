@@ -3,9 +3,17 @@ package com.example.opios.presentation.common
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Grade
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
@@ -16,12 +24,16 @@ import com.example.opios.presentation.schedule.ScheduleScreen
 import com.example.opios.presentation.services.ServicesScreen
 import com.example.opios.presentation.settings.SettingsScreen
 
-sealed class Screen(val route: String, val label: String) {
-    object Marks : Screen("marks", "Зачётка")
-    object Schedule : Screen("schedule", "Расписание")
-    object Reference : Screen("reference", "Справочник")
-    object Services : Screen("services", "Сервисы")
-    object Settings : Screen("settings", "Настройки")
+sealed class Screen(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+) {
+    object Marks : Screen("marks", "Зачётка", Icons.Filled.School)
+    object Schedule : Screen("schedule", "Расписание", Icons.Filled.Event)
+    object Reference : Screen("reference", "Справочник", Icons.Filled.Book)
+    object Services : Screen("services", "Сервисы", Icons.Filled.Widgets)
+    object Settings : Screen("settings", "Настройки", Icons.Filled.Settings)
 }
 
 @Composable
@@ -32,7 +44,6 @@ fun MainScreen() {
         Screen.Schedule,
         Screen.Reference,
         Screen.Services
-        // Screen.Settings — убрали из нижней навигации
     )
 
     Scaffold(
@@ -79,7 +90,6 @@ fun MainScreen() {
                 }
             }
 
-            // Настройки — отдельный экран, не в нижней навигации
             navigation(
                 route = Screen.Settings.route,
                 startDestination = "settings_main"

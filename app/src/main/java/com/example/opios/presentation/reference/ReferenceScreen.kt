@@ -1,605 +1,341 @@
 package com.example.opios.presentation.reference
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.opios.presentation.common.AppTopBar
+import com.example.opios.presentation.reference.common.FilterDialog
 import com.example.opios.presentation.reference.common.FilterSubjectDialog
 import com.example.opios.presentation.reference.common.MainSectionsList
-import com.example.opios.presentation.reference.sections.LinkForm
-import com.example.opios.presentation.reference.sections.LinksSection
-import com.example.opios.presentation.reference.sections.WorkForm
-import com.example.opios.presentation.reference.sections.WorksSection
-import com.example.opios.presentation.reference.sections.CourseForm
+import com.example.opios.presentation.reference.forms.CourseForm
 import com.example.opios.presentation.reference.sections.CoursesSection
-
+import com.example.opios.presentation.reference.forms.LinkForm
+import com.example.opios.presentation.reference.sections.LinksSection
+import com.example.opios.presentation.reference.forms.WorkForm
+import com.example.opios.presentation.reference.sections.WorksSection
+import com.example.opios.presentation.reference.sections.ArchiveSection
 
 @Composable
-fun ReferenceScreen() {
-    var currentSection by remember { mutableStateOf<String?>(null) }
+fun ReferenceScreen(
+    viewModel: ReferenceViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
-    // Состояния для "Моих работ"
-    var currentWorkId by remember { mutableStateOf<String?>(null) }
-    var isAddingWork by remember { mutableStateOf(false) }
-    var works by remember { mutableStateOf(ReferenceMockData.getWorks()) }
-
-    // Фильтры для работ
-    var filterWorkType by remember { mutableStateOf<String?>(null) }
-    var filterSubject by remember { mutableStateOf<String?>(null) }
-
-    // Состояния для "Полезных ссылок"
-    var currentLinkId by remember { mutableStateOf<String?>(null) }
-    var isAddingLink by remember { mutableStateOf(false) }
-    var links by remember { mutableStateOf(ReferenceMockData.getLinks()) }
-
-    // Фильтр для ссылок (только предмет)
-    var filterLinkSubject by remember { mutableStateOf<String?>(null) }
-
-    // Состояния для "Курсов/СДО"
-    var currentCourseId by remember { mutableStateOf<String?>(null) }
-    var isAddingCourse by remember { mutableStateOf(false) }
-    var courses by remember { mutableStateOf(ReferenceMockData.getCourses()) }
-    var filterCourseSubject by remember { mutableStateOf<String?>(null) }
-    var showCourseFilterDialog by remember { mutableStateOf(false) }
-    var tempFilterCourseSubject by remember { mutableStateOf<String?>(null)}
-
-    // Диалог фильтра
-    var showFilterDialog by remember { mutableStateOf(false) }
-    var tempFilterWorkType by remember { mutableStateOf<String?>(null) }
-    var tempFilterSubject by remember { mutableStateOf<String?>(null) }
-    var tempFilterLinkSubject by remember { mutableStateOf<String?>(null) }
-
-    // Диалог удаления
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var itemToDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
-
-    val sections = listOf(
-        ReferenceSection("works", "Мои работы", Icons.Default.Folder, "Файлы и ссылки на работы"),
-        ReferenceSection("links", "Полезные ссылки", Icons.Default.Link, "Внешние ресурсы"),
-        ReferenceSection("courses", "Курсы / СДО", Icons.Default.School, "Курсы с прогрессом"),
-        ReferenceSection("archive", "Архив", Icons.Default.Archive, "Завершённые работы")
-    )
+    BackHandler(enabled = true) {
+        viewModel.handleBackPress()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // ---- Верхняя панель ----
-        when {
-            currentSection == null -> {
-                AppTopBar(title = "Справочник", actions = {})
-            }
-            currentSection == "works" && (currentWorkId != null || isAddingWork) -> {
-                val title = if (isAddingWork) "Добавление работы" else "Редактирование работы"
-                AppTopBar(
-                    title = title,
-                    onBack = {
-                        currentWorkId = null
-                        isAddingWork = false
-                    }
-                )
-            }
-            currentSection == "works" -> {
-                AppTopBar(
-                    title = "Мои работы",
-                    onBack = { currentSection = null },
-                    actions = {
-                        Row {
-                            IconButton(onClick = {
-                                tempFilterWorkType = filterWorkType
-                                tempFilterSubject = filterSubject
-                                tempFilterLinkSubject = null // сброс для ссылок
-                                showFilterDialog = true
-                            }) {
-                                Icon(
-                                    imageVector = if (filterWorkType != null || filterSubject != null) {
-                                        Icons.Default.FilterList
-                                    } else {
-                                        Icons.Default.FilterList
-                                    },
-                                    contentDescription = "Фильтр",
-                                    tint = if (filterWorkType != null || filterSubject != null) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            }
-                            IconButton(onClick = { isAddingWork = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Добавить работу")
-                            }
-                        }
-                    }
-                )
-            }
-            currentSection == "links" && (currentLinkId != null || isAddingLink) -> {
-                val title = if (isAddingLink) "Добавление ссылки" else "Редактирование ссылки"
-                AppTopBar(
-                    title = title,
-                    onBack = {
-                        currentLinkId = null
-                        isAddingLink = false
-                    }
-                )
-            }
-            currentSection == "links" -> {
-                AppTopBar(
-                    title = "Полезные ссылки",
-                    onBack = { currentSection = null },
-                    actions = {
-                        Row {
-                            IconButton(onClick = {
-                                tempFilterLinkSubject = filterLinkSubject
-                                tempFilterWorkType = null // сброс для работ
-                                tempFilterSubject = null
-                                showFilterDialog = true
-                            }) {
-                                Icon(
-                                    imageVector = if (filterLinkSubject != null) {
-                                        Icons.Default.FilterList
-                                    } else {
-                                        Icons.Default.FilterList
-                                    },
-                                    contentDescription = "Фильтр",
-                                    tint = if (filterLinkSubject != null) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            }
-                            IconButton(onClick = { isAddingLink = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Добавить ссылку")
-                            }
-                        }
-                    }
-                )
-            }
-            currentSection == "courses" && (currentCourseId != null || isAddingCourse) -> {
-                val title = if (isAddingCourse) "Добавление курса" else "Редактирование курса"
-                AppTopBar(
-                    title = title,
-                    onBack = {
-                        currentCourseId = null
-                        isAddingCourse = false
-                    }
-                )
-            }
-            // ---- Курсы: список ----
-            currentSection == "courses" -> {
-                AppTopBar(
-                    title = "Курсы / СДО",
-                    onBack = { currentSection = null },
-                    actions = {
-                        Row {
-                            IconButton(onClick = {
-                                tempFilterCourseSubject = filterCourseSubject
-                                showCourseFilterDialog = true
-                            }) {
-                                Icon(
-                                    Icons.Default.FilterList,
-                                    contentDescription = "Фильтр",
-                                    tint = if (filterCourseSubject != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            IconButton(onClick = { isAddingCourse = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Добавить курс")
-                            }
-                        }
-                    }
-                )
-            }
-            else -> {
-                AppTopBar(
-                    title = when (currentSection) {
-                        "courses" -> "Курсы / СДО"
-                        "archive" -> "Архив"
-                        else -> "Раздел"
-                    },
-                    onBack = { currentSection = null }
-                )
-            }
+        // ---- Верхняя панель (упрощённая) ----
+        val topBarTitle = when {
+            uiState.isAddingWork || uiState.currentWorkId != null ->
+                if (uiState.isAddingWork) "Добавление работы" else "Редактирование работы"
+            uiState.isAddingLink || uiState.currentLinkId != null ->
+                if (uiState.isAddingLink) "Добавление ссылки" else "Редактирование ссылки"
+            uiState.isAddingCourse || uiState.currentCourseId != null ->
+                if (uiState.isAddingCourse) "Добавление курса" else "Редактирование курса"
+            uiState.currentSection == "works" -> "Мои работы"
+            uiState.currentSection == "links" -> "Полезные ссылки"
+            uiState.currentSection == "courses" -> "Курсы / СДО"
+            uiState.currentSection == "archive" -> "Архив"
+            else -> "Справочник"
         }
 
-        // ---- Контент ----
-        when {
-            currentSection == null -> {
-                MainSectionsList(sections) { sectionId ->
-                    currentSection = sectionId
-                }
-            }
-            currentSection == "works" && (currentWorkId != null || isAddingWork) -> {
-                val workToEdit = currentWorkId?.let { id -> works.find { it.id == id } }
-                WorkForm(
-                    initialWork = workToEdit,
-                    onSave = { updatedWork ->
-                        works = if (isAddingWork) {
-                            works + updatedWork
-                        } else {
-                            works.map { if (it.id == updatedWork.id) updatedWork else it }
-                        }
-                        currentWorkId = null
-                        isAddingWork = false
-                    },
-                    onCancel = {
-                        currentWorkId = null
-                        isAddingWork = false
-                    }
-                )
-            }
-            currentSection == "works" -> {
-                WorksSection(
-                    works = works,
-                    filterWorkType = filterWorkType,
-                    filterSubject = filterSubject,
-                    onToggleStatus = { workId ->
-                        works = works.map {
-                            if (it.id == workId) it.copy(status = !it.status) else it
-                        }
-                    },
-                    onEdit = { workId ->
-                        currentWorkId = workId
-                    },
-                    onDeleteRequest = { workId ->
-                        itemToDelete = "works" to workId
-                        showDeleteDialog = true
-                    }
-                )
-            }
-            currentSection == "links" && (currentLinkId != null || isAddingLink) -> {
-                val linkToEdit = currentLinkId?.let { id -> links.find { it.id == id } }
-                LinkForm(
-                    initialLink = linkToEdit,
-                    onSave = { updatedLink ->
-                        links = if (isAddingLink) {
-                            links + updatedLink
-                        } else {
-                            links.map { if (it.id == updatedLink.id) updatedLink else it }
-                        }
-                        currentLinkId = null
-                        isAddingLink = false
-                    },
-                    onCancel = {
-                        currentLinkId = null
-                        isAddingLink = false
-                    }
-                )
-            }
-            currentSection == "links" -> {
-                LinksSection(
-                    links = links,
-                    filterSubject = filterLinkSubject,
-                    onEdit = { linkId ->
-                        currentLinkId = linkId
-                    },
-                    onDeleteRequest = { linkId ->
-                        itemToDelete = "links" to linkId
-                        showDeleteDialog = true
-                    }
-                )
-            }
-            currentSection == "courses" && (currentCourseId != null || isAddingCourse) -> {
-                val courseToEdit = currentCourseId?.let { id -> courses.find { it.id == id } }
-                CourseForm(
-                    initialCourse = courseToEdit,
-                    onSave = { updatedCourse ->
-                        courses = if (isAddingCourse) {
-                            courses + updatedCourse
-                        } else {
-                            courses.map { if (it.id == updatedCourse.id) updatedCourse else it }
-                        }
-                        currentCourseId = null
-                        isAddingCourse = false
-                    },
-                    onCancel = {
-                        currentCourseId = null
-                        isAddingCourse = false
-                    }
-                )
-            }
-            // ---- Список курсов ----
-            currentSection == "courses" -> {
-                CoursesSection(
-                    courses = courses,
-                    filterSubject = filterCourseSubject,
-                    onEdit = { courseId ->
-                        currentCourseId = courseId
-                    },
-                    onDeleteRequest = { courseId ->
-                        itemToDelete = "courses" to courseId
-                        showDeleteDialog = true
-                    }
-                )
-            }
-            else -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Раздел в разработке",
-                        fontSize = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        val onBack = when {
+            uiState.isAddingWork || uiState.currentWorkId != null -> viewModel::cancelWorkForm
+            uiState.isAddingLink || uiState.currentLinkId != null -> viewModel::cancelLinkForm
+            uiState.isAddingCourse || uiState.currentCourseId != null -> viewModel::cancelCourseForm
+            uiState.currentSection != null -> viewModel::navigateBack
+            else -> null
         }
 
-        // ---- Диалог фильтрации ----
-        if (showFilterDialog) {
-            // Определяем, какой раздел активен, чтобы показать нужные поля
-            val isWorks = currentSection == "works"
-            FilterDialog(
-                showWorkType = isWorks,
-                showSubject = isWorks,
-                showLinkSubject = !isWorks,
-                currentWorkType = if (isWorks) tempFilterWorkType else null,
-                currentSubject = if (isWorks) tempFilterSubject else null,
-                currentLinkSubject = if (!isWorks) tempFilterLinkSubject else null,
-                onWorkTypeChange = { tempFilterWorkType = it },
-                onSubjectChange = { tempFilterSubject = it },
-                onLinkSubjectChange = { tempFilterLinkSubject = it },
-                onApply = {
-                    if (isWorks) {
-                        filterWorkType = tempFilterWorkType
-                        filterSubject = tempFilterSubject
-                    } else {
-                        filterLinkSubject = tempFilterLinkSubject
-                    }
-                    showFilterDialog = false
-                },
-                onReset = {
-                    if (isWorks) {
-                        tempFilterWorkType = null
-                        tempFilterSubject = null
-                        filterWorkType = null
-                        filterSubject = null
-                    } else {
-                        tempFilterLinkSubject = null
-                        filterLinkSubject = null
-                    }
-                    showFilterDialog = false
-                },
-                onDismiss = {
-                    showFilterDialog = false
-                }
-            )
-        }
-
-        // ---- Диалог удаления ----
-        if (showDeleteDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showDeleteDialog = false
-                    itemToDelete = null
-                },
-                title = { Text("Удаление") },
-                text = { Text("Вы уверены, что хотите удалить этот элемент?") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            itemToDelete?.let { (type, id) ->
-                                when (type) {
-                                    "works" -> works = works.filter { it.id != id }
-                                    "links" -> links = links.filter { it.id != id }
-                                    "courses" -> courses = courses.filter { it.id != id }
+        AppTopBar(
+            title = topBarTitle,
+            onBack = onBack,
+            actions = {
+                when (uiState.currentSection) {
+                    "works" -> {
+                        if (!uiState.isAddingWork && uiState.currentWorkId == null) {
+                            Row {
+                                IconButton(onClick = viewModel::openFilter) {
+                                    Icon(
+                                        Icons.Default.FilterList,
+                                        contentDescription = "Фильтр",
+                                        tint = if (uiState.filterWorkType != null || uiState.filterSubject != null) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                                IconButton(onClick = viewModel::startAddingWork) {
+                                    Icon(Icons.Default.Add, contentDescription = "Добавить работу")
                                 }
                             }
-                            showDeleteDialog = false
-                            itemToDelete = null
                         }
-                    ) {
-                        Text("Удалить", color = Color(0xFFE53935))
                     }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showDeleteDialog = false
-                            itemToDelete = null
+                    "links" -> {
+                        if (!uiState.isAddingLink && uiState.currentLinkId == null) {
+                            Row {
+                                IconButton(onClick = viewModel::openFilter) {
+                                    Icon(
+                                        Icons.Default.FilterList,
+                                        contentDescription = "Фильтр",
+                                        tint = if (uiState.filterLinkSubject != null) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                                IconButton(onClick = viewModel::startAddingLink) {
+                                    Icon(Icons.Default.Add, contentDescription = "Добавить ссылку")
+                                }
+                            }
                         }
-                    ) {
-                        Text("Отмена")
                     }
+                    "courses" -> {
+                        if (!uiState.isAddingCourse && uiState.currentCourseId == null) {
+                            Row {
+                                IconButton(onClick = viewModel::openCourseFilter) {
+                                    Icon(
+                                        Icons.Default.FilterList,
+                                        contentDescription = "Фильтр",
+                                        tint = if (uiState.filterCourseSubject != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(onClick = viewModel::startAddingCourse) {
+                                    Icon(Icons.Default.Add, contentDescription = "Добавить курс")
+                                }
+                            }
+                        }
+                    }
+                    "archive" -> {
+                        IconButton(onClick = viewModel::openArchiveFilter) {
+                            Icon(
+                                Icons.Default.FilterList,
+                                contentDescription = "Фильтр",
+                                tint = if (uiState.archiveFilterType != null || uiState.archiveFilterSubject != null) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+                    else -> {}
                 }
-            )
-        }
-        if (showCourseFilterDialog) {
-            FilterSubjectDialog(
-                currentSubject = tempFilterCourseSubject,
-                onSubjectChange = { tempFilterCourseSubject = it },
-                onApply = {
-                    filterCourseSubject = tempFilterCourseSubject
-                    showCourseFilterDialog = false
-                },
-                onReset = {
-                    tempFilterCourseSubject = null
-                    filterCourseSubject = null
-                    showCourseFilterDialog = false
-                },
-                onDismiss = {
-                    showCourseFilterDialog = false
+            }
+        )
+
+        // ---- Единый анимируемый контент ----
+        AnimatedContent(
+            targetState = getFullKey(uiState),
+            transitionSpec = {
+                val initialLevel = getLevel(initialState)
+                val targetLevel = getLevel(targetState)
+                val isForward = targetLevel > initialLevel
+
+                val enterOffset = if (isForward) { fullWidth: Int -> fullWidth } else { fullWidth: Int -> -fullWidth }
+                val exitOffset = if (isForward) { fullWidth: Int -> -fullWidth } else { fullWidth: Int -> fullWidth }
+
+                slideInHorizontally(
+                    initialOffsetX = enterOffset,
+                    animationSpec = tween(350)
+                ) + fadeIn(animationSpec = tween(350)) togetherWith
+                        slideOutHorizontally(
+                            targetOffsetX = exitOffset,
+                            animationSpec = tween(350)
+                        ) + fadeOut(animationSpec = tween(350))
+            },
+            modifier = Modifier.fillMaxSize()
+        ) { key ->
+            when {
+                // Форма работы
+                key == "work_form" -> {
+                    val workToEdit = uiState.currentWorkId?.let { id -> uiState.works.find { it.id == id } }
+                    WorkForm(
+                        initialWork = workToEdit,
+                        onSave = viewModel::saveWork,
+                        onCancel = viewModel::cancelWorkForm
+                    )
                 }
-            )
-        }
-
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FilterDialog(
-    showWorkType: Boolean,
-    showSubject: Boolean,
-    showLinkSubject: Boolean,
-    currentWorkType: String?,
-    currentSubject: String?,
-    currentLinkSubject: String?,
-    onWorkTypeChange: (String?) -> Unit,
-    onSubjectChange: (String?) -> Unit,
-    onLinkSubjectChange: (String?) -> Unit,
-    onApply: () -> Unit,
-    onReset: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    var workTypeExpanded by remember { mutableStateOf(false) }
-    var subjectExpanded by remember { mutableStateOf(false) }
-    var linkSubjectExpanded by remember { mutableStateOf(false) }
-
-    val workTypes = listOf(null) + ReferenceMockData.getWorkTypes()
-    val subjects = listOf(null) + ReferenceMockData.getSubjects()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Card(
-            modifier = Modifier
-                .width(350.dp)
-                .padding(16.dp),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Фильтр",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                // Форма ссылки
+                key == "link_form" -> {
+                    val linkToEdit = uiState.currentLinkId?.let { id -> uiState.links.find { it.id == id } }
+                    LinkForm(
+                        initialLink = linkToEdit,
+                        onSave = viewModel::saveLink,
+                        onCancel = viewModel::cancelLinkForm
+                    )
+                }
+                // Форма курса
+                key == "course_form" -> {
+                    val courseToEdit = uiState.currentCourseId?.let { id -> uiState.courses.find { it.id == id } }
+                    CourseForm(
+                        initialCourse = courseToEdit,
+                        onSave = viewModel::saveCourse,
+                        onCancel = viewModel::cancelCourseForm
+                    )
+                }
+                // Раздел "Мои работы"
+                key == "works" -> WorksSection(
+                    works = uiState.works,
+                    filterWorkType = uiState.filterWorkType,
+                    filterSubject = uiState.filterSubject,
+                    onToggleStatus = viewModel::toggleWorkStatus,
+                    onEdit = viewModel::editWork,
+                    onDeleteRequest = viewModel::requestDeleteWork,
+                    visibilityStates = uiState.workVisibilityStates
                 )
-
-                if (showWorkType) {
-                    // Тип работы
-                    ExposedDropdownMenuBox(
-                        expanded = workTypeExpanded,
-                        onExpandedChange = { workTypeExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = currentWorkType ?: "Все типы",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Тип работы") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = workTypeExpanded) }
-                        )
-                        ExposedDropdownMenu(
-                            expanded = workTypeExpanded,
-                            onDismissRequest = { workTypeExpanded = false }
-                        ) {
-                            workTypes.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type ?: "Все типы") },
-                                    onClick = {
-                                        onWorkTypeChange(type)
-                                        workTypeExpanded = false
-                                    }
-                                )
-                            }
-                        }
+                // Раздел "Полезные ссылки"
+                key == "links" -> LinksSection(
+                    links = uiState.links,
+                    filterSubject = uiState.filterLinkSubject,
+                    onEdit = viewModel::editLink,
+                    onDeleteRequest = viewModel::requestDeleteLink,
+                    visibilityStates = uiState.linkVisibilityStates
+                )
+                // Раздел "Курсы / СДО"
+                key == "courses" -> CoursesSection(
+                    courses = uiState.courses,
+                    filterSubject = uiState.filterCourseSubject,
+                    onEdit = viewModel::editCourse,
+                    onDeleteRequest = viewModel::requestDeleteCourse,
+                    visibilityStates = uiState.courseVisibilityStates
+                )
+                // Раздел "Архив"
+                key == "archive" -> ArchiveSection(
+                    archivedWorks = uiState.works.filter { it.isArchived },
+                    filterType = uiState.archiveFilterType,
+                    filterSubject = uiState.archiveFilterSubject,
+                    onOpenLink = { url ->
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                )
+                // Главный экран
+                else -> MainSectionsList(sections) { sectionId ->
+                    viewModel.navigateToSection(sectionId)
                 }
+            }
+        }
+    }
 
-                if (showSubject) {
-                    // Предмет для работ
-                    ExposedDropdownMenuBox(
-                        expanded = subjectExpanded,
-                        onExpandedChange = { subjectExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = currentSubject ?: "Все предметы",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Предмет") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectExpanded) }
-                        )
-                        ExposedDropdownMenu(
-                            expanded = subjectExpanded,
-                            onDismissRequest = { subjectExpanded = false }
-                        ) {
-                            subjects.forEach { subject ->
-                                DropdownMenuItem(
-                                    text = { Text(subject ?: "Все предметы") },
-                                    onClick = {
-                                        onSubjectChange(subject)
-                                        subjectExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
+    // ---- Диалоги (вне Column) ----
+    if (uiState.showFilterDialog) {
+        val isWorks = uiState.currentSection == "works"
+        FilterDialog(
+            showWorkType = isWorks,
+            showSubject = isWorks,
+            showLinkSubject = !isWorks,
+            currentWorkType = uiState.tempFilterWorkType,
+            currentSubject = uiState.tempFilterSubject,
+            currentLinkSubject = uiState.tempFilterLinkSubject,
+            onWorkTypeChange = viewModel::setTempFilterWorkType,
+            onSubjectChange = viewModel::setTempFilterSubject,
+            onLinkSubjectChange = viewModel::setTempFilterLinkSubject,
+            onApply = {
+                viewModel.applyFilter(
+                    uiState.tempFilterWorkType,
+                    uiState.tempFilterSubject,
+                    uiState.tempFilterLinkSubject
+                )
+            },
+            onDismiss = viewModel::dismissFilter
+        )
+    }
+
+    if (uiState.showCourseFilterDialog) {
+        FilterSubjectDialog(
+            currentSubject = uiState.tempFilterCourseSubject,
+            onSubjectChange = viewModel::setTempFilterCourseSubject,
+            onApply = { viewModel.applyCourseFilter(uiState.tempFilterCourseSubject) },
+            onDismiss = viewModel::dismissCourseFilter
+        )
+    }
+
+    if (uiState.showArchiveFilterDialog) {
+        FilterDialog(
+            showWorkType = true,
+            showSubject = true,
+            showLinkSubject = false,
+            currentWorkType = uiState.tempArchiveFilterType,
+            currentSubject = uiState.tempArchiveFilterSubject,
+            currentLinkSubject = null,
+            onWorkTypeChange = viewModel::setTempArchiveFilterType,
+            onSubjectChange = viewModel::setTempArchiveFilterSubject,
+            onLinkSubjectChange = {},
+            onApply = {
+                viewModel.applyArchiveFilter(
+                    uiState.tempArchiveFilterType,
+                    uiState.tempArchiveFilterSubject
+                )
+            },
+            onDismiss = viewModel::dismissArchiveFilter
+        )
+    }
+
+    if (uiState.showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDelete,
+            title = { Text("Удаление") },
+            text = { Text("Вы уверены, что хотите удалить этот элемент?") },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmDelete) {
+                    Text("Удалить", color = Color(0xFFE53935))
                 }
-
-                if (showLinkSubject) {
-                    // Предмет для ссылок
-                    ExposedDropdownMenuBox(
-                        expanded = linkSubjectExpanded,
-                        onExpandedChange = { linkSubjectExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = currentLinkSubject ?: "Все предметы",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Предмет") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = linkSubjectExpanded) }
-                        )
-                        ExposedDropdownMenu(
-                            expanded = linkSubjectExpanded,
-                            onDismissRequest = { linkSubjectExpanded = false }
-                        ) {
-                            subjects.forEach { subject ->
-                                DropdownMenuItem(
-                                    text = { Text(subject ?: "Все предметы") },
-                                    onClick = {
-                                        onLinkSubjectChange(subject)
-                                        linkSubjectExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onApply,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Применить")
-                    }
-                    OutlinedButton(
-                        onClick = onReset,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Сбросить")
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelDelete) {
                     Text("Отмена")
                 }
             }
-        }
+        )
     }
 }
 
+// ---- Вспомогательные функции для единого ключа ----
+private fun getFullKey(state: ReferenceViewModel.UiState): String {
+    return when {
+        state.isAddingWork || state.currentWorkId != null -> "work_form"
+        state.isAddingLink || state.currentLinkId != null -> "link_form"
+        state.isAddingCourse || state.currentCourseId != null -> "course_form"
+        state.currentSection != null -> state.currentSection
+        else -> "main"
+    }
+}
+
+private fun getLevel(key: String): Int {
+    return when (key) {
+        "main" -> 0
+        "works", "links", "courses", "archive" -> 1
+        "work_form", "link_form", "course_form" -> 2
+        else -> 0
+    }
+}
+
+private val sections = listOf(
+    ReferenceSection("works", "Мои работы", Icons.Default.Folder, "Файлы и ссылки на работы"),
+    ReferenceSection("links", "Полезные ссылки", Icons.Default.Link, "Внешние ресурсы"),
+    ReferenceSection("courses", "Курсы / СДО", Icons.Default.School, "Курсы с прогрессом"),
+    ReferenceSection("archive", "Архив", Icons.Default.Archive, "Завершённые работы")
+)

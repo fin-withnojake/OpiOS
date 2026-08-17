@@ -1,5 +1,6 @@
 package com.example.opios.presentation.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,14 @@ fun SettingsScreen(
     navController: NavController
 ) {
     var isWidgetsScreen by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = true) {
+        if (isWidgetsScreen) {
+            isWidgetsScreen = false
+        } else {
+            navController.popBackStack()
+        }
+    }
 
     Scaffold(
         topBar = {

@@ -1,6 +1,7 @@
 package com.example.opios.presentation.onboarding
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 fun OnboardingScreen(
@@ -73,19 +80,19 @@ fun OnboardingScreen(
                     0 -> OnboardingPage(
                         title = "Добро пожаловать!",
                         description = "Это ваш личный цифровой помощник для учёбы. Здесь вы сможете:\n\n📘 Смотреть оценки и успеваемость\n📅 Планировать расписание\n📚 Хранить учебные материалы\n🧰 Пользоваться сервисами",
-                        icon = "🎓"
+                        icon = Icons.Filled.School
                     )
                     1 -> OnboardingPage(
                         title = "Подключите аккаунт вуза",
                         description = "Войдите в личный кабинет ПетрГУ, чтобы получать актуальные оценки и расписание.",
-                        icon = "🏛️",
+                        icon = Icons.Filled.AccountCircle,
                         buttonText = "Войти",
                         onButtonClick = { viewModel.performAction() }
                     )
                     2 -> OnboardingPage(
                         title = "Подключите сервисы",
                         description = "Привяжите Google Drive для хранения работ и Moodle для доступа к курсам.",
-                        icon = "☁️",
+                        icon = Icons.Filled.CloudDone,
                         buttonText = "Привязать Google Drive",
                         secondButtonText = "Привязать Moodle",
                         onButtonClick = { viewModel.performAction() },
@@ -186,7 +193,7 @@ fun OnboardingScreen(
 fun OnboardingPage(
     title: String,
     description: String,
-    icon: String,
+    icon: ImageVector,                  // теперь векторная иконка
     buttonText: String? = null,
     secondButtonText: String? = null,
     onButtonClick: (() -> Unit)? = null,
@@ -197,9 +204,14 @@ fun OnboardingPage(
             .fillMaxSize()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(text = icon, fontSize = MaterialTheme.typography.displayLarge.fontSize)
+        Icon(
+            imageVector = icon,
+            contentDescription = title,   // для доступности
+            modifier = Modifier.size(80.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = title,
@@ -212,6 +224,7 @@ fun OnboardingPage(
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center
         )
+        // кнопки (без изменений)
         if (buttonText != null) {
             Spacer(modifier = Modifier.height(24.dp))
             Button(onClick = onButtonClick ?: {}) {
