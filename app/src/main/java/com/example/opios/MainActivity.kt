@@ -3,71 +3,68 @@ package com.example.opios
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelProvider
 import com.example.opios.data.local.PreferencesManager
 import com.example.opios.presentation.common.MainScreen
+import com.example.opios.presentation.common.theme.LocalDarkTheme
 import com.example.opios.presentation.common.theme.OpiOSTheme
 import com.example.opios.presentation.onboarding.OnboardingScreen
-import com.example.opios.presentation.onboarding.OnboardingViewModel
-import com.example.opios.presentation.onboarding.OnboardingViewModelFactory
+import com.example.opios.presentation.settings.SettingsViewModel
+import com.example.opios.presentation.settings.ThemeMode
 
 class MainActivity : ComponentActivity() {
-
-    private val preferencesManager by lazy { PreferencesManager(this) }
+    private lateinit var prefs: PreferencesManager
+    private lateinit var settingsViewModel: SettingsViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    )
-        }
+
+        prefs = PreferencesManager(this)
+        settingsViewModel = ViewModelProvider(
+            this,
+            SettingsViewModel.Factory(prefs)
+        )[SettingsViewModel::class.java]
 
         setContent {
-            OpiOSTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    AppContent(preferencesManager)
+            // Определяем, нужно ли показывать онбординг
+            var showOnboarding by remember { mutableStateOf(!prefs.isOnboardingCompleted()) }
+
+            val isSystemDark = isSystemInDarkTheme()
+            val uiState by settingsViewModel.uiState.collectAsState()
+            val darkTheme by remember(uiState.themeMode, isSystemDark) {
+                derivedStateOf {
+                    when (uiState.themeMode) {
+                        ThemeMode.LIGHT -> false
+                        ThemeMode.DARK -> true
+                        ThemeMode.SYSTEM -> isSystemDark
+                    }
                 }
             }
-        }
-    }
-}
 
-@Composable
-fun AppContent(preferencesManager: PreferencesManager) {
-    var onboardingCompleted by remember { mutableStateOf(preferencesManager.isOnboardingCompleted()) }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        MainScreen()
-
-        if (!onboardingCompleted) {
-            val factory = OnboardingViewModelFactory(preferencesManager)
-            val viewModel: OnboardingViewModel = viewModel(factory = factory)
-            OnboardingScreen(
-                viewModel = viewModel,
-                onComplete = {
-                    viewModel.finish()
-                    onboardingCompleted = true
+            if (showOnboarding) {
+                // Передаём preferencesManager, а не viewModel
+                OnboardingScreen(
+                    preferencesManager = prefs,
+                    onComplete = { showOnboarding = false }
+                )
+            } else {
+                CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+                    OpiOSTheme(darkTheme = darkTheme) {
+                        MainScreen(
+                            settingsViewModel = settingsViewModel,
+                            onOpenOnboarding = { showOnboarding = true }
+                        )
+                    }
                 }
-            )
+            }
         }
     }
 }

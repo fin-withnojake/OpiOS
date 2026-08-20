@@ -1,13 +1,13 @@
 package com.example.opios.presentation.marks
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -28,14 +28,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.example.opios.domain.model.Subject
 import com.example.opios.presentation.common.AppTopBar
+import com.example.opios.presentation.common.components.RefreshableLazyColumn
 import com.example.opios.presentation.common.theme.AppDimens
+import com.example.opios.presentation.common.utils.detailEnterTransition
+import com.example.opios.presentation.common.utils.detailExitTransition
 import com.example.opios.presentation.marks.components.SubjectItem
 import com.example.opios.presentation.marks.sections.SubjectDetailScreen
 import kotlinx.coroutines.delay
@@ -64,17 +64,9 @@ fun MarksScreen() {
         selectedSubject = null
     }
 
-    if (selectedSubject != null) {
-        SubjectDetailScreen(
-            subject = selectedSubject!!,
-            onBack = { selectedSubject = null }
-        )
-        return
-    }
+    val currentKey = if (selectedSubject != null) "detail" else "main"
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = "Зачётка",
             actions = {
@@ -146,92 +138,91 @@ fun MarksScreen() {
             }
         )
 
-        val subjects = selectedSemester?.subjects ?: emptyList()
-        val sortedSubjects = when (sortOrder) {
-            SortOrder.ALPHABETICAL -> subjects.sortedBy { it.name }
-            SortOrder.BY_SCORE_ASC -> subjects.sortedBy { it.scoreForColor ?: 0.0 }
-            SortOrder.BY_SCORE_DESC -> subjects.sortedByDescending { it.scoreForColor ?: 0.0 }
-        }
-
-        // SwipeRefreshLayout с блокировкой при прокрутке
-        AndroidView(
-            factory = { context ->
-                SwipeRefreshLayout(context).apply {
-                    setOnRefreshListener {
-                        coroutineScope.launch {
-                            isRefreshing = true
-                            delay(1500L)
-                            // Обновляем данные (перезагружаем текущий семестр)
-                            selectedSemester = mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()
-                            isRefreshing = false
-                        }
-                    }
-
-                    // Блокируем свайп, если список не в начале
-                    setOnChildScrollUpCallback { _, _ ->
-                        val firstVisible = listState.firstVisibleItemIndex
-                        val offset = listState.firstVisibleItemScrollOffset
-                        firstVisible > 0 || offset > 0
-                    }
-
-                    val composeView = ComposeView(context).apply {
-                        setContent {
-                            if (sortedSubjects.isEmpty()) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(AppDimens.paddingLarge),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.School,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(bottom = 16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Нет данных по этому семестру",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Возможно, у вас ещё не начались занятия или не привязан аккаунт вуза.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 8.dp)
-                                    )
-                                    Button(
-                                        onClick = { /* TODO: открыть настройки аккаунта */ },
-                                        modifier = Modifier.padding(top = 24.dp)
-                                    ) {
-                                        Text("Перейти в настройки")
-                                    }
-                                }
-                            } else {
-                                LazyColumn(
-                                    state = listState,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(AppDimens.paddingLarge)
-                                ) {
-                                    items(sortedSubjects, key = { it.id }) { subject ->
-                                        SubjectItem(
-                                            subject = subject,
-                                            onClick = { selectedSubject = subject }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    addView(composeView)
-                }
-            },
-            update = { view ->
-                view.isRefreshing = isRefreshing
+        AnimatedContent(
+            targetState = currentKey,
+            transitionSpec = {
+                val isForward = targetState == "detail" && initialState == "main"
+                detailEnterTransition(isForward) togetherWith detailExitTransition(isForward)
             },
             modifier = Modifier.fillMaxSize()
+        ) { key ->
+            when (key) {
+                "main" -> {
+                    val subjects = selectedSemester?.subjects ?: emptyList()
+                    val sortedSubjects = when (sortOrder) {
+                        SortOrder.ALPHABETICAL -> subjects.sortedBy { it.name }
+                        SortOrder.BY_SCORE_ASC -> subjects.sortedBy { it.scoreForColor ?: 0.0 }
+                        SortOrder.BY_SCORE_DESC -> subjects.sortedByDescending { it.scoreForColor ?: 0.0 }
+                    }
+
+                    RefreshableLazyColumn(
+                        items = sortedSubjects,
+                        isRefreshing = isRefreshing,
+                        onRefresh = {
+                            coroutineScope.launch {
+                                isRefreshing = true
+                                delay(1500L)
+                                selectedSemester = mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()
+                                isRefreshing = false
+                            }
+                        },
+                        state = listState,
+                        contentPadding = PaddingValues(horizontal = AppDimens.paddingLarge),
+                        key = { it.id },
+                        emptyContent = {
+                            EmptyStateView()
+                        }
+                    ) { subject ->
+                        SubjectItem(
+                            subject = subject,
+                            onClick = { selectedSubject = subject }
+                        )
+                    }
+                }
+                "detail" -> {
+                    selectedSubject?.let { subject ->
+                        SubjectDetailScreen(
+                            subject = subject,
+                            onBack = { selectedSubject = null }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateView() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(AppDimens.paddingLarge),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.School,
+            contentDescription = null,
+            modifier = Modifier.padding(bottom = 16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Text(
+            text = "Нет данных по этому семестру",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Возможно, у вас ещё не начались занятия или не привязан аккаунт вуза.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        Button(
+            onClick = { /* TODO: открыть настройки аккаунта */ },
+            modifier = Modifier.padding(top = 24.dp)
+        ) {
+            Text("Перейти в настройки")
+        }
     }
 }

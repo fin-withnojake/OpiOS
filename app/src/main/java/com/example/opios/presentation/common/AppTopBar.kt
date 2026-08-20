@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.opios.presentation.common.theme.AppDimens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,13 +36,12 @@ fun AppTopBar(
     TopAppBar(
         modifier = modifier
             .fillMaxWidth()
-            .height(115.dp),
-        windowInsets = WindowInsets(0, 0, 0, 0),
+            .height(AppDimens.appBarHeight)
+            .statusBarsPadding(), // весь бар опускается под статус-бар
+        windowInsets = WindowInsets(0, 0, 0, 0), // отключаем встроенные отступы
         title = {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 34.dp),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = if (isMainScreen) Alignment.CenterStart else Alignment.Center
             ) {
                 Text(
@@ -49,7 +50,7 @@ fun AppTopBar(
                         fontSize = MaterialTheme.typography.titleLarge.fontSize * 1.5
                     ),
                     modifier = Modifier.padding(
-                        start = if (isMainScreen) 16.dp else 0.dp
+                        start = if (isMainScreen) AppDimens.paddingLarge else 0.dp
                     )
                 )
             }
@@ -59,7 +60,7 @@ fun AppTopBar(
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(start = 8.dp, top = 34.dp),
+                        .padding(start = AppDimens.paddingMedium),
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(onClick = onBack) {
@@ -75,7 +76,7 @@ fun AppTopBar(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(end = 8.dp, top = 34.dp),
+                    .padding(end = AppDimens.paddingMedium),
                 contentAlignment = Alignment.Center
             ) {
                 actions()

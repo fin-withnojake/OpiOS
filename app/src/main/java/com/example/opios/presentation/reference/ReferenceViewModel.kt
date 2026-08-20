@@ -1,0 +1,565 @@
+package com.example.opios.presentation.reference
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.opios.data.repository.ReferenceRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
+
+class ReferenceViewModel(
+    application: Application,
+    private val repository: ReferenceRepository
+) : AndroidViewModel(application) {
+
+    private val prefs = application.getSharedPreferences("archive_prefs", android.content.Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    init {
+        // Подписываемся на изменения работ, ссылок и курсов из базы
+        viewModelScope.launch {
+            repository.getActiveWorksFlow().collect { works ->
+                _uiState.update { it.copy(works = works) }
+            }
+        }
+        viewModelScope.launch {
+            repository.getAllLinksFlow().collect { links ->
+                _uiState.update { it.copy(links = links) }
+            }
+        }
+        viewModelScope.launch {
+            repository.getAllCoursesFlow().collect { courses ->
+                _uiState.update { it.copy(courses = courses) }
+            }
+        }
+
+        // После загрузки проверяем архивацию
+        viewModelScope.launch {
+            // Даём время загрузиться данным
+            checkAndArchive()
+        }
+    }
+
+    data class UiState(
+        val currentSection: String? = null,
+
+        // Works
+        val works: List<WorkItem> = emptyList(),
+        val currentWorkId: String? = null,
+        val isAddingWork: Boolean = false,
+        val filterWorkType: String? = null,
+        val filterSubject: String? = null,
+        val workVisibilityStates: Map<String, Boolean> = emptyMap(),
+
+        // Links
+        val links: List<LinkItem> = emptyList(),
+        val currentLinkId: String? = null,
+        val isAddingLink: Boolean = false,
+        val filterLinkSubject: String? = null,
+        val linkVisibilityStates: Map<String, Boolean> = emptyMap(),
+        val selectedLinksTab: Int = 0, // 0 - системные, 1 - пользовательские
+
+        // Courses
+        val courses: List<CourseItem> = emptyList(),
+        val currentCourseId: String? = null,
+        val isAddingCourse: Boolean = false,
+        val filterCourseSubject: String? = null,
+        val courseVisibilityStates: Map<String, Boolean> = emptyMap(),
+
+        // Archive
+        val archiveFilterType: String? = null,
+        val archiveFilterSubject: String? = null,
+        val showArchiveFilterDialog: Boolean = false,
+        val tempArchiveFilterType: String? = null,
+        val tempArchiveFilterSubject: String? = null,
+
+        // Dialogs
+        val showFilterDialog: Boolean = false,
+        val showCourseFilterDialog: Boolean = false,
+        val showDeleteDialog: Boolean = false,
+        val itemToDelete: Pair<String, String>? = null,
+
+        // Temp filter values for Works/Links
+        val tempFilterWorkType: String? = null,
+        val tempFilterSubject: String? = null,
+        val tempFilterLinkSubject: String? = null,
+        val tempFilterCourseSubject: String? = null
+    )
+
+    // ---- Navigation ----
+    fun navigateToSection(sectionId: String) {
+        val current = _uiState.value.currentSection
+        if (current != null && current != sectionId) {
+            resetFiltersForSection(current)
+        }
+        _uiState.update { it.copy(currentSection = sectionId) }
+    }
+
+    fun navigateBack() {
+        val current = _uiState.value.currentSection
+        if (current != null) {
+            resetFiltersForSection(current)
+        }
+        _uiState.update { it.copy(currentSection = null) }
+    }
+
+    private fun resetFiltersForSection(sectionId: String) {
+        when (sectionId) {
+            "works" -> {
+                _uiState.update {
+                    it.copy(
+                        filterWorkType = null,
+                        filterSubject = null
+                    )
+                }
+            }
+            "links" -> {
+                _uiState.update {
+                    it.copy(
+                        filterLinkSubject = null,
+                        selectedLinksTab = 0
+                    )
+                }
+            }
+            "courses" -> {
+                _uiState.update {
+                    it.copy(
+                        filterCourseSubject = null
+                    )
+                }
+            }
+            "archive" -> {
+                _uiState.update {
+                    it.copy(
+                        archiveFilterType = null,
+                        archiveFilterSubject = null
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- Works ----
+    fun startAddingWork() {
+        _uiState.update { it.copy(isAddingWork = true, currentWorkId = null) }
+    }
+
+    fun cancelWorkForm() {
+        _uiState.update { it.copy(isAddingWork = false, currentWorkId = null) }
+    }
+
+    fun saveWork(work: WorkItem) {
+        val current = _uiState.value
+        viewModelScope.launch {
+            if (current.isAddingWork) {
+                // Новая работа — сохраняем в БД
+                repository.insertWork(work)
+                // Добавляем в список вручную для мгновенного отображения (анимация)
+                val newVisibility = current.workVisibilityStates.toMutableMap().apply {
+                    this[work.id] = false
+                }
+                _uiState.update {
+                    it.copy(
+                        works = current.works + work,
+                        workVisibilityStates = newVisibility,
+                        isAddingWork = false
+                    )
+                }
+                // Через 0.5 сек включаем видимость для анимации
+                delay(500)
+                val updatedMap = _uiState.value.workVisibilityStates.toMutableMap()
+                updatedMap[work.id] = true
+                _uiState.update { it.copy(workVisibilityStates = updatedMap) }
+            } else {
+                // Редактирование существующей работы
+                repository.updateWork(work)
+                val newWorks = current.works.map { if (it.id == work.id) work else it }
+                _uiState.update {
+                    it.copy(
+                        works = newWorks,
+                        currentWorkId = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun editWork(workId: String) {
+        _uiState.update { it.copy(currentWorkId = workId, isAddingWork = false) }
+    }
+
+    fun toggleWorkStatus(workId: String) {
+        viewModelScope.launch {
+            val work = _uiState.value.works.find { it.id == workId } ?: return@launch
+            val updatedWork = work.copy(status = !work.status)
+            repository.updateWork(updatedWork)
+            // Обновляем локально для мгновенного отклика
+            val newWorks = _uiState.value.works.map { if (it.id == workId) updatedWork else it }
+            _uiState.update { it.copy(works = newWorks) }
+        }
+    }
+
+    fun requestDeleteWork(workId: String) {
+        _uiState.update {
+            it.copy(showDeleteDialog = true, itemToDelete = "works" to workId)
+        }
+    }
+
+    private suspend fun checkAndArchive() {
+        val currentDate = Calendar.getInstance()
+        val year = currentDate.get(Calendar.YEAR)
+        val month = currentDate.get(Calendar.MONTH)
+
+        val archiveMonths = listOf(1, 6)
+        val shouldArchive = archiveMonths.any { it == month && currentDate.get(Calendar.DAY_OF_MONTH) <= 5 }
+
+        if (!shouldArchive) return
+
+        val lastCheckKey = "last_archive_${year}_$month"
+        val lastCheck = prefs.getString(lastCheckKey, null)
+        if (lastCheck != null) return
+
+        // Получаем все активные работы (не архивные)
+        val works = _uiState.value.works.filter { !it.isArchived }
+        val toArchive = works.filter { work ->
+            work.dueDate != null && isDueDateInPastSemester(work.dueDate!!, year, month)
+        }
+
+        if (toArchive.isNotEmpty()) {
+            // Архивируем каждую работу
+            toArchive.forEach { work ->
+                val archivedWork = work.copy(isArchived = true)
+                repository.updateWork(archivedWork)
+            }
+            // Обновляем локальный список (аналогично, можно положиться на Flow, но для мгновенности обновим)
+            val updatedWorks = _uiState.value.works.map { work ->
+                if (toArchive.any { it.id == work.id }) work.copy(isArchived = true) else work
+            }
+            _uiState.update { it.copy(works = updatedWorks) }
+        }
+
+        prefs.edit().putString(lastCheckKey, "done").apply()
+    }
+
+    private fun isDueDateInPastSemester(dueDate: String, currentYear: Int, currentMonth: Int): Boolean {
+        val format = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
+        val date = format.parse(dueDate) ?: return false
+        val cal = Calendar.getInstance().apply { time = date }
+        val workYear = cal.get(Calendar.YEAR)
+        val workMonth = cal.get(Calendar.MONTH)
+
+        return if (currentMonth == 1) {
+            (workYear == currentYear - 1 && workMonth in 8..11) ||
+                    (workYear == currentYear && workMonth in 0..0)
+        } else if (currentMonth == 6) {
+            workYear == currentYear && workMonth in 1..5
+        } else false
+    }
+
+    // ---- Links ----
+    fun selectLinksTab(index: Int) {
+        _uiState.update { it.copy(selectedLinksTab = index) }
+    }
+
+    fun startAddingLink() {
+        _uiState.update { it.copy(isAddingLink = true, currentLinkId = null) }
+    }
+
+    fun cancelLinkForm() {
+        _uiState.update { it.copy(isAddingLink = false, currentLinkId = null) }
+    }
+
+    fun saveLink(link: LinkItem) {
+        val current = _uiState.value
+        viewModelScope.launch {
+            if (current.isAddingLink) {
+                // Новая ссылка всегда пользовательская
+                val newLink = link.copy(isDefault = false)
+                repository.insertLink(newLink)
+                val newVisibility = current.linkVisibilityStates.toMutableMap().apply {
+                    this[newLink.id] = false
+                }
+                _uiState.update {
+                    it.copy(
+                        links = current.links + newLink,
+                        linkVisibilityStates = newVisibility,
+                        isAddingLink = false
+                    )
+                }
+                delay(500)
+                val updatedMap = _uiState.value.linkVisibilityStates.toMutableMap()
+                updatedMap[newLink.id] = true
+                _uiState.update { it.copy(linkVisibilityStates = updatedMap) }
+            } else {
+                repository.updateLink(link)
+                val newLinks = current.links.map { if (it.id == link.id) link else it }
+                _uiState.update {
+                    it.copy(
+                        links = newLinks,
+                        currentLinkId = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun editLink(linkId: String) {
+        _uiState.update { it.copy(currentLinkId = linkId, isAddingLink = false) }
+    }
+
+    fun requestDeleteLink(linkId: String) {
+        _uiState.update {
+            it.copy(showDeleteDialog = true, itemToDelete = "links" to linkId)
+        }
+    }
+
+    // ---- Courses ----
+    fun startAddingCourse() {
+        _uiState.update { it.copy(isAddingCourse = true, currentCourseId = null) }
+    }
+
+    fun cancelCourseForm() {
+        _uiState.update { it.copy(isAddingCourse = false, currentCourseId = null) }
+    }
+
+    fun saveCourse(course: CourseItem) {
+        val current = _uiState.value
+        viewModelScope.launch {
+            if (current.isAddingCourse) {
+                repository.insertCourse(course)
+                val newVisibility = current.courseVisibilityStates.toMutableMap().apply {
+                    this[course.id] = false
+                }
+                _uiState.update {
+                    it.copy(
+                        courses = current.courses + course,
+                        courseVisibilityStates = newVisibility,
+                        isAddingCourse = false
+                    )
+                }
+                delay(500)
+                val updatedMap = _uiState.value.courseVisibilityStates.toMutableMap()
+                updatedMap[course.id] = true
+                _uiState.update { it.copy(courseVisibilityStates = updatedMap) }
+            } else {
+                repository.updateCourse(course)
+                val newCourses = current.courses.map { if (it.id == course.id) course else it }
+                _uiState.update {
+                    it.copy(
+                        courses = newCourses,
+                        currentCourseId = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun editCourse(courseId: String) {
+        _uiState.update { it.copy(currentCourseId = courseId, isAddingCourse = false) }
+    }
+
+    fun requestDeleteCourse(courseId: String) {
+        _uiState.update {
+            it.copy(showDeleteDialog = true, itemToDelete = "courses" to courseId)
+        }
+    }
+
+    // ---- Delete ----
+    fun confirmDelete() {
+        val item = _uiState.value.itemToDelete ?: return
+        val (type, id) = item
+
+        _uiState.update { it.copy(showDeleteDialog = false, itemToDelete = null) }
+
+        viewModelScope.launch {
+            when (type) {
+                "works" -> {
+                    val work = _uiState.value.works.find { it.id == id } ?: return@launch
+                    repository.deleteWork(work)
+                    // Удаляем из списка с анимацией
+                    val currentVisibility = _uiState.value.workVisibilityStates.toMutableMap()
+                    currentVisibility[id] = false
+                    _uiState.update { it.copy(workVisibilityStates = currentVisibility) }
+                    delay(500)
+                    val newWorks = _uiState.value.works.filter { it.id != id }
+                    val newVis = _uiState.value.workVisibilityStates.toMutableMap().apply { remove(id) }
+                    _uiState.update {
+                        it.copy(
+                            works = newWorks,
+                            workVisibilityStates = newVis
+                        )
+                    }
+                }
+                "links" -> {
+                    val link = _uiState.value.links.find { it.id == id } ?: return@launch
+                    repository.deleteLink(link)
+                    val currentVisibility = _uiState.value.linkVisibilityStates.toMutableMap()
+                    currentVisibility[id] = false
+                    _uiState.update { it.copy(linkVisibilityStates = currentVisibility) }
+                    delay(500)
+                    val newLinks = _uiState.value.links.filter { it.id != id }
+                    val newVis = _uiState.value.linkVisibilityStates.toMutableMap().apply { remove(id) }
+                    _uiState.update {
+                        it.copy(
+                            links = newLinks,
+                            linkVisibilityStates = newVis
+                        )
+                    }
+                }
+                "courses" -> {
+                    val course = _uiState.value.courses.find { it.id == id } ?: return@launch
+                    repository.deleteCourse(course)
+                    val currentVisibility = _uiState.value.courseVisibilityStates.toMutableMap()
+                    currentVisibility[id] = false
+                    _uiState.update { it.copy(courseVisibilityStates = currentVisibility) }
+                    delay(500)
+                    val newCourses = _uiState.value.courses.filter { it.id != id }
+                    val newVis = _uiState.value.courseVisibilityStates.toMutableMap().apply { remove(id) }
+                    _uiState.update {
+                        it.copy(
+                            courses = newCourses,
+                            courseVisibilityStates = newVis
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelDelete() {
+        _uiState.update {
+            it.copy(showDeleteDialog = false, itemToDelete = null)
+        }
+    }
+
+    // ---- Filters (Works, Links) ----
+    fun openFilter() {
+        val state = _uiState.value
+        _uiState.update {
+            it.copy(
+                showFilterDialog = true,
+                tempFilterWorkType = state.filterWorkType,
+                tempFilterSubject = state.filterSubject,
+                tempFilterLinkSubject = state.filterLinkSubject
+            )
+        }
+    }
+
+    fun applyFilter(workType: String?, subject: String?, linkSubject: String?) {
+        _uiState.update {
+            it.copy(
+                filterWorkType = workType,
+                filterSubject = subject,
+                filterLinkSubject = linkSubject,
+                showFilterDialog = false
+            )
+        }
+    }
+
+    fun dismissFilter() {
+        _uiState.update { it.copy(showFilterDialog = false) }
+    }
+
+    fun setTempFilterWorkType(value: String?) {
+        _uiState.update { it.copy(tempFilterWorkType = value) }
+    }
+
+    fun setTempFilterSubject(value: String?) {
+        _uiState.update { it.copy(tempFilterSubject = value) }
+    }
+
+    fun setTempFilterLinkSubject(value: String?) {
+        _uiState.update { it.copy(tempFilterLinkSubject = value) }
+    }
+
+    // ---- Course filter ----
+    fun openCourseFilter() {
+        _uiState.update {
+            it.copy(
+                showCourseFilterDialog = true,
+                tempFilterCourseSubject = it.filterCourseSubject
+            )
+        }
+    }
+
+    fun applyCourseFilter(subject: String?) {
+        _uiState.update {
+            it.copy(
+                filterCourseSubject = subject,
+                showCourseFilterDialog = false
+            )
+        }
+    }
+
+    fun dismissCourseFilter() {
+        _uiState.update { it.copy(showCourseFilterDialog = false) }
+    }
+
+    fun setTempFilterCourseSubject(value: String?) {
+        _uiState.update { it.copy(tempFilterCourseSubject = value) }
+    }
+
+    // ---- Archive filter ----
+    fun openArchiveFilter() {
+        _uiState.update {
+            it.copy(
+                showArchiveFilterDialog = true,
+                tempArchiveFilterType = it.archiveFilterType,
+                tempArchiveFilterSubject = it.archiveFilterSubject
+            )
+        }
+    }
+
+    fun applyArchiveFilter(type: String?, subject: String?) {
+        _uiState.update {
+            it.copy(
+                archiveFilterType = type,
+                archiveFilterSubject = subject,
+                showArchiveFilterDialog = false
+            )
+        }
+    }
+
+    fun dismissArchiveFilter() {
+        _uiState.update { it.copy(showArchiveFilterDialog = false) }
+    }
+
+    fun setTempArchiveFilterType(value: String?) {
+        _uiState.update { it.copy(tempArchiveFilterType = value) }
+    }
+
+    fun setTempArchiveFilterSubject(value: String?) {
+        _uiState.update { it.copy(tempArchiveFilterSubject = value) }
+    }
+
+    fun handleBackPress(): Boolean {
+        val state = _uiState.value
+        return when {
+            state.isAddingWork || state.currentWorkId != null -> {
+                cancelWorkForm()
+                true
+            }
+            state.isAddingLink || state.currentLinkId != null -> {
+                cancelLinkForm()
+                true
+            }
+            state.isAddingCourse || state.currentCourseId != null -> {
+                cancelCourseForm()
+                true
+            }
+            state.currentSection != null -> {
+                navigateBack()
+                true
+            }
+            else -> false
+        }
+    }
+}

@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -18,11 +16,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.example.opios.presentation.common.utils.*
 import com.example.opios.presentation.marks.MarksScreen
 import com.example.opios.presentation.reference.ReferenceScreen
 import com.example.opios.presentation.schedule.ScheduleScreen
 import com.example.opios.presentation.services.ServicesScreen
 import com.example.opios.presentation.settings.SettingsScreen
+import com.example.opios.presentation.settings.SettingsViewModel
 
 sealed class Screen(
     val route: String,
@@ -33,11 +33,14 @@ sealed class Screen(
     object Schedule : Screen("schedule", "Расписание", Icons.Filled.Event)
     object Reference : Screen("reference", "Справочник", Icons.Filled.Book)
     object Services : Screen("services", "Сервисы", Icons.Filled.Widgets)
-    object Settings : Screen("settings", "Настройки", Icons.Filled.Settings)
+    object Settings : Screen("settings", "Настройки", Icons.Filled.School) // временно
 }
 
 @Composable
-fun MainScreen() {
+fun MainScreen(
+    settingsViewModel: SettingsViewModel,
+    onOpenOnboarding: () -> Unit
+) {
     val navController = rememberNavController()
     val items = listOf(
         Screen.Marks,
@@ -53,12 +56,13 @@ fun MainScreen() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Services.route,
+            startDestination = Screen.Reference.route,
             modifier = Modifier.padding(innerPadding),
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
+            // Применяем анимации
+            enterTransition = { fadeEnterTransition() },
+            exitTransition = { fadeExitTransition() },
+            popEnterTransition = { fadeEnterTransition() },
+            popExitTransition = { fadeExitTransition() }
         ) {
             navigation(
                 route = Screen.Marks.route,
@@ -95,7 +99,11 @@ fun MainScreen() {
                 startDestination = "settings_main"
             ) {
                 composable("settings_main") {
-                    SettingsScreen(navController = navController)
+                    SettingsScreen(
+                        navController = navController,
+                        viewModel = settingsViewModel,
+                        onOpenOnboarding = onOpenOnboarding
+                    )
                 }
             }
         }

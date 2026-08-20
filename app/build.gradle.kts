@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.composeCompiler)
+    id("org.jetbrains.kotlin.kapt")   // kapt без версии
 }
 
 android {
@@ -43,28 +44,34 @@ android {
 }
 
 dependencies {
-    // Compose BOM
+    // Compose BOM (один раз)
     implementation(platform(libs.compose.bom))
+
+    // Core
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    // Compose
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3:1.3.1")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.datastore:datastore-preferences:1.1.0")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation(libs.androidx.benchmark.traceprocessor)
 
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
-    // ViewModel
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // DataStore
+    implementation("androidx.datastore:datastore-preferences:1.1.0")
 
-    // Lifecycle runtime
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    // SwipeRefresh
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 
-    // Core KTX (обязательно для AndroidX)
-    implementation(libs.androidx.core.ktx)
+    // ---------- Room (стабильная 2.6.1) ----------
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    kapt(libs.androidx.room.compiler)   // kapt теперь распознаётся
 
     // Тестирование
     testImplementation(libs.junit)

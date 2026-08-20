@@ -1,3 +1,27 @@
 <resources>
-    <string name="app_name">OpiOS</string>
+    <!-- Онбординг -->
+    <string name="onboarding_title_welcome">Добро пожаловать!</string>
+    <string name="onboarding_desc_welcome">Это ваш личный цифровой помощник для учёбы.</string>
+    <string name="onboarding_feature_marks">Смотреть оценки и успеваемость</string>
+    <string name="onboarding_feature_schedule">Планировать расписание</string>
+    <string name="onboarding_feature_reference">Хранить учебные материалы</string>
+    <string name="onboarding_feature_services">Пользоваться сервисами</string>
+
+    <string name="onboarding_title_account">Подключите аккаунт вуза</string>
+    <string name="onboarding_desc_account">Войдите в личный кабинет ПетрГУ, чтобы получать актуальные оценки и расписание.</string>
+    <string name="onboarding_button_login">Войти</string>
+
+    <string name="onboarding_title_services">Подключите сервисы</string>
+    <string name="onboarding_desc_services">Привяжите Google Drive для хранения работ и Moodle для доступа к курсам.</string>
+    <string name="onboarding_button_drive">Привязать Google Drive</string>
+    <string name="onboarding_button_moodle">Привязать Moodle</string>
+
+    <string name="onboarding_button_back">Назад</string>
+    <string name="onboarding_button_next">Далее →</string>
+    <string name="onboarding_button_finish">Готово!</string>
+    <string name="onboarding_button_skip">Пропустить</string>
+
+    <string name="onboarding_dialog_title">🎉 Молодец, ты всё настроил!</string>
+    <string name="onboarding_dialog_text">Комфортного пользования 😊</string>
+    <string name="onboarding_dialog_confirm">Завершить</string>
 </resources>
