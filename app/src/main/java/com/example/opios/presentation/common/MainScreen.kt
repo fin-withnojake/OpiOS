@@ -56,7 +56,7 @@ fun MainScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Schedule.route,
+            startDestination = Screen.Services.route,
             modifier = Modifier.padding(innerPadding),
             // Применяем анимации
             enterTransition = { fadeEnterTransition() },

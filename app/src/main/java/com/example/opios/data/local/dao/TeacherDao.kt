@@ -21,6 +21,13 @@ interface TeacherDao {
     @Query("SELECT * FROM teachers WHERE id = :teacherId")
     suspend fun getTeacherById(teacherId: Int): TeacherEntity?
 
+    // --- Новые методы для "моих" преподавателей ---
+    @Query("SELECT DISTINCT teacherName FROM schedule_entries WHERE groupId = :groupId")
+    suspend fun getDistinctTeachersForGroup(groupId: Int): List<String>
+
+    @Query("SELECT * FROM teachers WHERE fullName = :name LIMIT 1")
+    suspend fun getTeacherByName(name: String): TeacherEntity?
+
     @Query("DELETE FROM teachers")
     suspend fun deleteAll()
 

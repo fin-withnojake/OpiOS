@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,28 +31,33 @@ fun LessonCard(lesson: ScheduleLesson, isToday: Boolean) {
 
     AppCard(
         modifier = Modifier.padding(vertical = AppDimens.paddingSmall),
-        //onClick = { /* детали */ },
         containerColor = backgroundColor,
         elevation = 0.dp,
-        innerPadding = false // отключаем внутренние отступы
+        innerPadding = false
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AppDimens.cardPadding), // отступы задаём здесь
+                .height(IntrinsicSize.Min)
+                .padding(AppDimens.cardPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Левая цветная полоска
+            // Полоска во всю высоту
             Box(
                 modifier = Modifier
+                    .fillMaxHeight()
                     .width(5.dp)
-                    .height(40.dp)
                     .background(typeColor, RoundedCornerShape(4.dp))
             )
             Spacer(modifier = Modifier.width(AppDimens.paddingMedium))
 
-            // Время и тип
-            Column(modifier = Modifier.width(85.dp)) {
+            // 🔥 Левая колонка – теперь растягивается на всю высоту и центрирует содержимое
+            Column(
+                modifier = Modifier
+                    .width(85.dp)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.Center // ← центрируем по вертикали
+            ) {
                 Text(
                     text = lesson.time,
                     fontWeight = FontWeight.SemiBold,
@@ -68,7 +73,7 @@ fun LessonCard(lesson: ScheduleLesson, isToday: Boolean) {
 
             Spacer(modifier = Modifier.width(AppDimens.paddingMedium))
 
-            // Основная информация
+            // Правая колонка – информация
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = lesson.subject,
@@ -77,7 +82,13 @@ fun LessonCard(lesson: ScheduleLesson, isToday: Boolean) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "${lesson.teacher} • ${lesson.room}",
+                    text = lesson.teacher,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+                Text(
+                    text = lesson.room,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

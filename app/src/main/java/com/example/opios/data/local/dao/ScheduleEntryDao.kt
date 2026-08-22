@@ -30,7 +30,6 @@ interface ScheduleEntryDao {
     @Query("DELETE FROM schedule_entries")
     suspend fun deleteAll()
 
-    // 🔥 НОВЫЙ МЕТОД – удаляет записи за конкретные даты
     @Query("DELETE FROM schedule_entries WHERE groupId = :groupId AND date IN (:dates)")
     suspend fun deleteByDates(groupId: Int, dates: List<String>)
 
@@ -39,4 +38,8 @@ interface ScheduleEntryDao {
 
     @Query("SELECT * FROM schedule_entries WHERE groupId = :groupId AND date = :date ORDER BY timeStart")
     fun getScheduleForDateFlow(groupId: Int, date: String): Flow<List<ScheduleEntryEntity>>
+
+    // Новый метод для получения предметов преподавателя
+    @Query("SELECT DISTINCT subject FROM schedule_entries WHERE groupId = :groupId AND teacherName = :teacherName")
+    suspend fun getSubjectsForTeacher(groupId: Int, teacherName: String): List<String>
 }

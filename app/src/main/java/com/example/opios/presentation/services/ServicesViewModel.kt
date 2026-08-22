@@ -2,16 +2,22 @@ package com.example.opios.presentation.services
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.example.opios.data.local.PreferencesManager
+import com.example.opios.data.mapper.toDomain
+import com.example.opios.data.repository.ServicesRepository
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class ServicesViewModel : ViewModel() {
+class ServicesViewModel(
+    private val repository: ServicesRepository,
+    private val preferences: PreferencesManager
+) : ViewModel() {
 
-    private val _teachers = MutableStateFlow<List<Teacher>>(emptyList())
-    val teachers: StateFlow<List<Teacher>> = _teachers.asStateFlow()
+    private val _allTeachers = MutableStateFlow<List<Teacher>>(emptyList())
+    val allTeachers: StateFlow<List<Teacher>> = _allTeachers.asStateFlow()
+
+    private val _myTeachersWithSubjects = MutableStateFlow<List<MyTeacher>>(emptyList())
+    val myTeachersWithSubjects: StateFlow<List<MyTeacher>> = _myTeachersWithSubjects.asStateFlow()
 
     private val _groupmates = MutableStateFlow<List<Groupmate>>(emptyList())
     val groupmates: StateFlow<List<Groupmate>> = _groupmates.asStateFlow()
@@ -31,26 +37,59 @@ class ServicesViewModel : ViewModel() {
     private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
     val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
 
+    private val groupId: Int
+        get() = preferences.getGroupId()
+
     init {
         loadData()
     }
 
     private fun loadData() {
         viewModelScope.launch {
-            _teachers.value = ServicesMockData.teachers
-            _groupmates.value = ServicesMockData.groupmates
-            _currentView.value = ServiceView.Main
+            try {
+                repository.fetchAndSaveLecturers()
+            } catch (e: Exception) { /* логируем */ }
+            repository.getTeachersFlow()
+                .distinctUntilChanged()
+                .collectLatest { entities ->
+                    _allTeachers.value = entities.map { it.toDomain() }
+                }
+        }
+
+        viewModelScope.launch {
+            try {
+                val myList = repository.getMyTeachersWithSubjects(groupId)
+                _myTeachersWithSubjects.value = myList
+            } catch (e: Exception) { /* логируем */ }
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.fetchAndSaveGroupMates(groupId)
+            } catch (e: Exception) { /* логируем */ }
+            repository.getGroupMatesFlow(groupId)
+                .distinctUntilChanged()
+                .collectLatest { entities ->
+                    _groupmates.value = entities.map { it.toDomain() }
+                }
         }
     }
 
     fun refreshData() {
         viewModelScope.launch {
             _isRefreshing.value = true
-            delay(1500L)
-            // Для демонстрации обновления перемешиваем списки
-            _teachers.value = ServicesMockData.teachers.shuffled()
-            _groupmates.value = ServicesMockData.groupmates.shuffled()
-            _isRefreshing.value = false
+            try {
+                repository.fetchAndSaveLecturers()
+                _allTeachers.value = repository.getTeachers().map { it.toDomain() }
+
+                val myList = repository.getMyTeachersWithSubjects(groupId)
+                _myTeachersWithSubjects.value = myList
+
+                repository.fetchAndSaveGroupMates(groupId)
+            } catch (e: Exception) { /* обработка */ }
+            finally {
+                _isRefreshing.value = false
+            }
         }
     }
 
@@ -92,7 +131,7 @@ class ServicesViewModel : ViewModel() {
             ServiceView.TeachersList, ServiceView.GroupmatesList -> showMainView()
             ServiceView.TeacherDetail -> showTeachersList()
             ServiceView.GroupmateDetail -> showGroupmatesList()
-            else -> { /* ничего не делаем */ }
+            else -> { /* ничего */ }
         }
     }
 

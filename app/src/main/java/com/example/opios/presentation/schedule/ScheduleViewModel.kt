@@ -19,15 +19,11 @@ class ScheduleViewModel(
 
     companion object {
         private const val TAG = "ScheduleVM"
-        private const val DAYS_FORWARD = 30
         private const val START_DATE_STR = "11.05.2026"
     }
 
     private val _uiState = MutableStateFlow<ScheduleUiState>(ScheduleUiState.Loading)
     val uiState: StateFlow<ScheduleUiState> = _uiState.asStateFlow()
-
-    private val _allDays = MutableStateFlow<List<ScheduleDay>>(emptyList())
-    val allDays: StateFlow<List<ScheduleDay>> = _allDays.asStateFlow()
 
     private val _displayedDays = MutableStateFlow<List<ScheduleDay>>(emptyList())
     val displayedDays: StateFlow<List<ScheduleDay>> = _displayedDays.asStateFlow()
@@ -37,6 +33,7 @@ class ScheduleViewModel(
 
     private val dateFormatter = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
     private val apiDateFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+
     private val startDate: Calendar by lazy {
         val cal = Calendar.getInstance()
         val parts = START_DATE_STR.split(".")
@@ -45,10 +42,47 @@ class ScheduleViewModel(
         cal
     }
 
+    // 🔥 Вычисляем конец семестра по правилам
+    private val endDate: Calendar by lazy {
+        val today = Calendar.getInstance()
+        clearTime(today)
+        val year = today.get(Calendar.YEAR)
+
+        val jan20 = Calendar.getInstance().apply {
+            set(year, Calendar.JANUARY, 20)
+            clearTime(this)
+        }
+        val jun20 = Calendar.getInstance().apply {
+            set(year, Calendar.JUNE, 20)
+            clearTime(this)
+        }
+
+        val result = when {
+            today.timeInMillis >= jan20.timeInMillis && today.timeInMillis <= jun20.timeInMillis -> jun20
+            today.timeInMillis < jan20.timeInMillis -> jan20
+            else -> Calendar.getInstance().apply {
+                set(year + 1, Calendar.JANUARY, 20)
+                clearTime(this)
+            }
+        }
+
+        if (result.timeInMillis < startDate.timeInMillis) {
+            val copy = startDate.clone() as Calendar
+            copy.add(Calendar.DAY_OF_YEAR, 1)
+            copy
+        } else {
+            result
+        }
+    }
+
+    private val daysForward: Int by lazy {
+        val diff = endDate.timeInMillis - startDate.timeInMillis
+        (diff / (24 * 60 * 60 * 1000)).toInt() + 1
+    }
+
     init {
         _selectedDate.value = startDate.clone() as Calendar
         subscribeToDatabase()
-        // Загружаем данные при первом запуске
         loadSchedule()
     }
 
@@ -56,14 +90,13 @@ class ScheduleViewModel(
         viewModelScope.launch {
             Log.d(TAG, "loadSchedule: start")
             try {
-                // Загружаем недели, начиная с startDate
                 var currentWeekStart = startDate.clone() as Calendar
                 currentWeekStart.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
 
-                val endDate = startDate.clone() as Calendar
-                endDate.add(Calendar.DAY_OF_YEAR, DAYS_FORWARD)
+                val loadEndDate = startDate.clone() as Calendar
+                loadEndDate.add(Calendar.DAY_OF_YEAR, daysForward)
 
-                while (currentWeekStart.before(endDate)) {
+                while (currentWeekStart.before(loadEndDate)) {
                     val dateStr = apiDateFormatter.format(currentWeekStart.time)
                     try {
                         repository.fetchAndSaveWeek(groupId, dateStr)
@@ -95,11 +128,10 @@ class ScheduleViewModel(
                 .collect { entries ->
                     Log.d(TAG, "subscribeToDatabase: collected ${entries.size} entries")
                     val days = entries.toDomainDays()
-                    val endDate = startDate.clone() as Calendar
-                    endDate.add(Calendar.DAY_OF_YEAR, DAYS_FORWARD)
-                    val allDaysWithEmpty = generateEmptyDaysUntil(endDate, days)
-                    _allDays.value = allDaysWithEmpty
-                    filterDays(_selectedDate.value)
+                    val localEndDate = startDate.clone() as Calendar
+                    localEndDate.add(Calendar.DAY_OF_YEAR, daysForward)
+                    val allDaysWithEmpty = generateEmptyDaysUntil(localEndDate, days)
+                    _displayedDays.value = allDaysWithEmpty
                     if (_uiState.value is ScheduleUiState.Error && allDaysWithEmpty.isNotEmpty()) {
                         _uiState.value = ScheduleUiState.Success
                     }
@@ -129,26 +161,12 @@ class ScheduleViewModel(
     }
 
     fun filterDays(selectedDate: Calendar? = null) {
-        val all = _allDays.value
-        val targetDate = selectedDate ?: _selectedDate.value
-
-        val filtered = if (targetDate != null) {
-            all.filter { it.date.after(targetDate) || it.date.timeInMillis == targetDate.timeInMillis }
-                .sortedBy { it.date.timeInMillis }
-        } else {
-            all
-        }
-
-        _displayedDays.value = filtered
-        _selectedDate.value = targetDate
+        _displayedDays.value = _displayedDays.value // не меняем список
+        _selectedDate.value = selectedDate ?: startDate.clone() as Calendar
     }
 
     fun selectDate(date: Calendar) {
         filterDays(date)
-    }
-
-    fun resetToToday() {
-        filterDays(startDate.clone() as Calendar)
     }
 
     fun search(query: String): List<SearchResult> {
@@ -158,12 +176,12 @@ class ScheduleViewModel(
         val typePrefix = "тип:"
         return if (lower.startsWith(typePrefix)) {
             val type = lower.removePrefix(typePrefix)
-            _allDays.value.flatMap { day ->
+            _displayedDays.value.flatMap { day ->
                 day.lessons.filter { it.type.lowercase().contains(type) }
                     .map { SearchResult(it, day.date) }
             }
         } else {
-            _allDays.value.flatMap { day ->
+            _displayedDays.value.flatMap { day ->
                 day.lessons.filter { lesson ->
                     lesson.subject.lowercase().contains(lower) ||
                             lesson.teacher.lowercase().contains(lower) ||

@@ -14,10 +14,10 @@ import com.example.opios.presentation.common.components.AppCard
 import com.example.opios.presentation.common.theme.AppDimens
 import com.example.opios.presentation.services.Groupmate
 import com.example.opios.presentation.services.common.DetailRow
-import com.example.opios.presentation.services.utils.openEmail
-import com.example.opios.presentation.services.utils.openPhone
 import com.example.opios.presentation.services.common.PeopleList
 import com.example.opios.presentation.services.common.PersonSummary
+import com.example.opios.presentation.services.utils.openEmail
+import com.example.opios.presentation.services.utils.openPhone
 
 @Composable
 fun GroupmatesSection(

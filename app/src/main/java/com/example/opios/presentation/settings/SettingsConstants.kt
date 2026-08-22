@@ -23,6 +23,7 @@ enum class LargeWidgetStyle(val value: String) {
     WITHOUT_TEACHER("noteacher"),
     WITH_PAST("past")
 }
+
 enum class ThemeOption(val displayName: String) {
     LIGHT("Светлая"),
     DARK("Тёмная"),
@@ -35,6 +36,7 @@ object SettingsKeys {
     const val NOTIFICATIONS_ENABLED = "notifications_enabled"
     const val REMIND_TIME = "remind_time"
     const val USER_GROUP = "user_group"
+    const val USER_GROUP_ID = "user_group_id"   // <-- добавлено
     const val BATTERY_SAVER = "battery_saver"
     const val SHOW_NEXT_EARLY = "show_next_early"
     const val SHOW_TOMORROW = "show_tomorrow"

@@ -1,86 +1,104 @@
 package com.example.opios.data.repository
 
-import com.example.opios.data.local.dao.GroupDao
 import com.example.opios.data.local.dao.GroupMateDao
+import com.example.opios.data.local.dao.ScheduleEntryDao
 import com.example.opios.data.local.dao.TeacherDao
-import com.example.opios.data.local.entity.GroupEntity
 import com.example.opios.data.local.entity.GroupMateEntity
 import com.example.opios.data.local.entity.TeacherEntity
+import com.example.opios.data.network.LecturerApiClient
+import com.example.opios.presentation.services.MyTeacher
 import kotlinx.coroutines.flow.Flow
 
 class ServicesRepository(
-    private val groupDao: GroupDao,
     private val teacherDao: TeacherDao,
-    private val groupMateDao: GroupMateDao
+    private val groupMateDao: GroupMateDao,
+    private val scheduleEntryDao: ScheduleEntryDao // добавлен
 ) {
-    // Groups
-    suspend fun insertGroup(group: GroupEntity) {
-        groupDao.insertGroup(group)
+
+    // --- Преподаватели (все) ---
+    suspend fun fetchAndSaveLecturers() {
+        val names = LecturerApiClient.service.getLecturers()
+        val entities = names.mapIndexed { index, name ->
+            TeacherEntity(
+                id = index + 1,
+                fullName = name,
+                position = null,
+                email = null,
+                phone = null,
+                department = null
+            )
+        }
+        teacherDao.insertAll(entities)
     }
 
-    suspend fun insertGroups(groups: List<GroupEntity>) {
-        groupDao.insertAll(groups)
+    fun getTeachersFlow(): Flow<List<TeacherEntity>> =
+        teacherDao.getAllTeachersFlow()
+
+    suspend fun getTeachers(): List<TeacherEntity> =
+        teacherDao.getAllTeachers()
+
+    suspend fun searchTeachers(query: String): List<TeacherEntity> =
+        teacherDao.searchTeachers(query)
+
+    // --- "Мои" преподаватели (из расписания с предметами) ---
+    suspend fun getMyTeachersWithSubjects(groupId: Int): List<MyTeacher> {
+        val names = teacherDao.getDistinctTeachersForGroup(groupId)
+        return names.map { name ->
+            val entity = teacherDao.getTeacherByName(name) ?: TeacherEntity(
+                fullName = name,
+                position = null,
+                email = null,
+                phone = null,
+                department = null
+            )
+            val subjects = scheduleEntryDao.getSubjectsForTeacher(groupId, name)
+            MyTeacher(
+                id = entity.id,
+                name = entity.fullName,
+                position = entity.position ?: "",
+                email = entity.email ?: "",
+                phone = entity.phone ?: "",
+                subjects = subjects
+            )
+        }.sortedBy { it.name } // сортировка по алфавиту
     }
 
-    fun getAllGroups(): Flow<List<GroupEntity>> {
-        return groupDao.getAllGroupsFlow()
-    }
-
-    suspend fun getGroupById(id: Int): GroupEntity? {
-        return groupDao.getGroupById(id)
-    }
-
-    suspend fun clearGroups() {
-        groupDao.deleteAll()
-    }
-
-    // Teachers
-    suspend fun insertTeacher(teacher: TeacherEntity) {
-        teacherDao.insertTeacher(teacher)
-    }
-
-    suspend fun insertTeachers(teachers: List<TeacherEntity>) {
-        teacherDao.insertAll(teachers)
-    }
-
-    fun getAllTeachers(): Flow<List<TeacherEntity>> {
-        return teacherDao.getAllTeachersFlow()
-    }
-
-    suspend fun searchTeachers(query: String): List<TeacherEntity> {
-        return teacherDao.searchTeachers(query)
-    }
-
-    suspend fun getTeacherById(id: Int): TeacherEntity? {
-        return teacherDao.getTeacherById(id)
-    }
-
-    suspend fun clearTeachers() {
-        teacherDao.deleteAll()
-    }
-
-    // Group mates
-    suspend fun insertGroupMate(mate: GroupMateEntity) {
-        groupMateDao.insertGroupMate(mate)
-    }
-
-    suspend fun insertGroupMates(mates: List<GroupMateEntity>) {
+    // --- Одногруппники ---
+    suspend fun fetchAndSaveGroupMates(groupId: Int) {
+        // TODO: заменить на реальный парсинг
+        val mates = listOf(
+            GroupMateEntity(
+                id = 1,
+                groupId = groupId,
+                fullName = "Иванов Иван Иванович",
+                birthday = "15.03.2000",
+                email = "ivanov@example.com",
+                phone = "+7-911-123-45-67"
+            ),
+            GroupMateEntity(
+                id = 2,
+                groupId = groupId,
+                fullName = "Петрова Анна Сергеевна",
+                birthday = "22.07.2001",
+                email = "petrova@example.com",
+                phone = "+7-911-234-56-78"
+            ),
+            GroupMateEntity(
+                id = 3,
+                groupId = groupId,
+                fullName = "Сидоров Максим Дмитриевич",
+                birthday = "10.11.2000",
+                email = "sidorov@example.com",
+                phone = "+7-911-345-67-89"
+            )
+        )
+        groupMateDao.deleteGroupMatesForGroup(groupId)
         groupMateDao.insertAll(mates)
     }
 
-    fun getGroupMates(groupId: Int): Flow<List<GroupMateEntity>> {
-        return groupMateDao.getGroupMatesFlow(groupId)
-    }
+    fun getGroupMatesFlow(groupId: Int): Flow<List<GroupMateEntity>> =
+        groupMateDao.getGroupMatesFlow(groupId)
 
-    suspend fun getGroupMatesSortedByBirthday(groupId: Int): List<GroupMateEntity> {
-        return groupMateDao.getGroupMatesSortedByBirthday(groupId)
-    }
-
-    suspend fun getGroupMateById(id: Int): GroupMateEntity? {
-        return groupMateDao.getGroupMateById(id)
-    }
-
-    suspend fun clearGroupMatesForGroup(groupId: Int) {
-        groupMateDao.deleteGroupMatesForGroup(groupId)
-    }
+    suspend fun getGroupMates(groupId: Int): List<GroupMateEntity> =
+        groupMateDao.getGroupMates(groupId)
 }

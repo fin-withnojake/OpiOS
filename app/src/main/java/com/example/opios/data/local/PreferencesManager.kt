@@ -13,7 +13,7 @@ class PreferencesManager(context: Context) {
 
     companion object {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
-        private const val KEY_ONBOARDING_PAGE = "onboarding_page"   // добавлено
+        private const val KEY_ONBOARDING_PAGE = "onboarding_page"
     }
 
     // Онбординг
@@ -50,11 +50,19 @@ class PreferencesManager(context: Context) {
         prefs.edit().putInt(SettingsKeys.REMIND_TIME, minutes).apply()
 
     // --- Данные пользователя ---
+    // Оставляем старые методы для совместимости (строковый вариант)
     fun getGroup(): String =
         prefs.getString(SettingsKeys.USER_GROUP, "31101")!!
 
     fun setGroup(group: String) =
         prefs.edit().putString(SettingsKeys.USER_GROUP, group).apply()
+
+    // Новые методы для числового groupId
+    fun getGroupId(): Int =
+        prefs.getInt(SettingsKeys.USER_GROUP_ID, 22102) // дефолт 22102
+
+    fun setGroupId(groupId: Int) =
+        prefs.edit().putInt(SettingsKeys.USER_GROUP_ID, groupId).apply()
 
     // --- Виджеты ---
     fun isBatterySaverEnabled(): Boolean =

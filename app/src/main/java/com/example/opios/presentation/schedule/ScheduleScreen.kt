@@ -60,11 +60,18 @@ fun ScheduleScreen() {
     var showSearchDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
+    // Ожидаем появления выбранной даты в списке и плавно скроллим
     LaunchedEffect(selectedDate) {
-        selectedDate?.let { date ->
-            val index = displayedDays.indexOfFirst { it.date.timeInMillis == date.timeInMillis }
-            if (index != -1) {
-                listState.animateScrollToItem(index)
+        selectedDate?.let { targetDate ->
+            var attempts = 0
+            while (attempts < 20) {
+                val index = displayedDays.indexOfFirst { it.date.timeInMillis == targetDate.timeInMillis }
+                if (index != -1) {
+                    listState.animateScrollToItem(index)
+                    break
+                }
+                delay(50)
+                attempts++
             }
         }
     }
