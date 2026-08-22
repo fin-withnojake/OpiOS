@@ -1,8 +1,11 @@
 package com.example.opios.presentation.reference
 
 import android.app.Application
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.opios.data.provider.SystemLinksProvider
 import com.example.opios.data.repository.ReferenceRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,21 +21,24 @@ class ReferenceViewModel(
     private val repository: ReferenceRepository
 ) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("archive_prefs", android.content.Context.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
-        // Подписываемся на изменения работ, ссылок и курсов из базы
+        // Подписка на изменения ссылок
+        viewModelScope.launch {
+            repository.getAllLinksFlow().collect { links ->
+                Log.d("ReferenceVM", "Links collected: ${links.size}")
+                _uiState.update { it.copy(links = links) }
+            }
+        }
+
+        // Подписки на работы и курсы
         viewModelScope.launch {
             repository.getActiveWorksFlow().collect { works ->
                 _uiState.update { it.copy(works = works) }
-            }
-        }
-        viewModelScope.launch {
-            repository.getAllLinksFlow().collect { links ->
-                _uiState.update { it.copy(links = links) }
             }
         }
         viewModelScope.launch {
@@ -41,9 +47,21 @@ class ReferenceViewModel(
             }
         }
 
-        // После загрузки проверяем архивацию
+        // Инициализация системных ссылок (только при первом запуске)
         viewModelScope.launch {
-            // Даём время загрузиться данным
+            val systemLinksAdded = prefs.getBoolean("system_links_added", false)
+            if (!systemLinksAdded) {
+                Log.d("ReferenceVM", "First launch: inserting system links")
+                repository.insertAllLinks(SystemLinksProvider.systemLinks)
+                prefs.edit().putBoolean("system_links_added", true).apply()
+                Log.d("ReferenceVM", "System links inserted and flag saved")
+            } else {
+                Log.d("ReferenceVM", "System links already added, skipping")
+            }
+        }
+
+        // Проверка архивации
+        viewModelScope.launch {
             checkAndArchive()
         }
     }
@@ -239,7 +257,7 @@ class ReferenceViewModel(
                 val archivedWork = work.copy(isArchived = true)
                 repository.updateWork(archivedWork)
             }
-            // Обновляем локальный список (аналогично, можно положиться на Flow, но для мгновенности обновим)
+            // Обновляем локальный список
             val updatedWorks = _uiState.value.works.map { work ->
                 if (toArchive.any { it.id == work.id }) work.copy(isArchived = true) else work
             }

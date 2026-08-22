@@ -1,21 +1,33 @@
 package com.example.opios.presentation.schedule
 
+import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.unit.sp
+import com.example.opios.data.local.AppDatabase
+import com.example.opios.data.repository.ScheduleRepository
 import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.common.components.RefreshableLazyColumn
 import com.example.opios.presentation.schedule.components.DaySection
@@ -27,11 +39,20 @@ import kotlinx.coroutines.launch
 import java.util.*
 
 @Composable
-fun ScheduleScreen(
-    viewModel: ScheduleViewModel = viewModel()
-) {
+fun ScheduleScreen() {
+    val context = LocalContext.current
+    val application = context.applicationContext as Application
+    val db = AppDatabase.getInstance(application)
+    val repository = ScheduleRepository(db.scheduleEntryDao())
+
+    val viewModel = remember {
+        ScheduleViewModel(repository, 22102)
+    }
+
     val displayedDays by viewModel.displayedDays.collectAsState()
     val selectedDate by viewModel.selectedDate.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -52,9 +73,7 @@ fun ScheduleScreen(
         AppTopBar(
             title = "Расписание",
             actions = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     IconButton(onClick = { showCalendarDialog = true }) {
                         Icon(Icons.Default.DateRange, contentDescription = "Календарь")
                     }
@@ -65,22 +84,49 @@ fun ScheduleScreen(
             }
         )
 
-        RefreshableLazyColumn(
-            items = displayedDays,
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                coroutineScope.launch {
-                    isRefreshing = true
-                    delay(1500L)
-                    viewModel.resetToToday()
-                    isRefreshing = false
+        when (uiState) {
+            is ScheduleUiState.Loading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-            },
-            state = listState,
-            contentPadding = PaddingValues(vertical = 8.dp),
-            key = { it.date.timeInMillis }
-        ) { day ->
-            DaySection(day)
+            }
+            is ScheduleUiState.Error -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Ошибка загрузки", color = MaterialTheme.colorScheme.error)
+                        Text((uiState as ScheduleUiState.Error).message, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = { viewModel.loadSchedule() }) {
+                            Text("Обновить")
+                        }
+                    }
+                }
+            }
+            is ScheduleUiState.Success -> {
+                if (displayedDays.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Нет занятий в ближайшее время")
+                    }
+                } else {
+                    RefreshableLazyColumn(
+                        items = displayedDays,
+                        isRefreshing = isRefreshing,
+                        onRefresh = {
+                            coroutineScope.launch {
+                                isRefreshing = true
+                                viewModel.loadSchedule()
+                                delay(500)
+                                isRefreshing = false
+                            }
+                        },
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        key = { it.date.timeInMillis }
+                    ) { day ->
+                        DaySection(day)
+                    }
+                }
+            }
         }
     }
 

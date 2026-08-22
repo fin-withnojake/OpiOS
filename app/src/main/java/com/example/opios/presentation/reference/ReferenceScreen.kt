@@ -217,7 +217,10 @@ fun ReferenceScreen() {
                     onTabSelected = viewModel::selectLinksTab,
                     onEdit = viewModel::editLink,
                     onDeleteRequest = viewModel::requestDeleteLink,
-                    visibilityStates = uiState.linkVisibilityStates
+                    visibilityStates = uiState.linkVisibilityStates,
+                    onLinkClick = { url ->
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                    }
                 )
             }
             uiState.currentSection == "courses" && (uiState.currentCourseId != null || uiState.isAddingCourse) -> {

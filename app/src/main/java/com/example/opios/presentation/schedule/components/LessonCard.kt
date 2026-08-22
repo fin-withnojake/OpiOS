@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,7 +31,7 @@ fun LessonCard(lesson: ScheduleLesson, isToday: Boolean) {
 
     AppCard(
         modifier = Modifier.padding(vertical = AppDimens.paddingSmall),
-        onClick = { /* детали */ },
+        //onClick = { /* детали */ },
         containerColor = backgroundColor,
         elevation = 0.dp,
         innerPadding = false // отключаем внутренние отступы
@@ -91,7 +91,7 @@ fun LessonCard(lesson: ScheduleLesson, isToday: Boolean) {
                     modifier = Modifier.size(AppDimens.iconButtonSize)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = Icons.Default.Link,
                         contentDescription = "Онлайн-ссылка",
                         tint = Color(0xFF2563EB),
                         modifier = Modifier.size(AppDimens.iconButtonIconSize)

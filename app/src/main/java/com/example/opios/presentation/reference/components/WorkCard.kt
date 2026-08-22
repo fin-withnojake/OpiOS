@@ -27,6 +27,16 @@ import com.example.opios.presentation.common.theme.AppDimens
 import com.example.opios.presentation.reference.WorkItem
 import com.example.opios.presentation.reference.utils.getWorkCardColor
 
+// Форматирует 8 цифр в ДД.ММ.ГГГГ
+private fun formatDateDisplay(dueDate: String?): String {
+    if (dueDate == null) return "Дата не указана"
+    if (dueDate.length == 8 && dueDate.all { it.isDigit() }) {
+        return "${dueDate.substring(0, 2)}.${dueDate.substring(2, 4)}.${dueDate.substring(4, 8)}"
+    }
+    // Если не 8 цифр (старый формат), показываем как есть
+    return dueDate
+}
+
 @Composable
 fun WorkCard(
     work: WorkItem,
@@ -56,11 +66,10 @@ fun WorkCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "${work.subject} • ${work.dueDate ?: "Дата не указана"}",
+                    text = "${work.subject} • ${formatDateDisplay(work.dueDate)}",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                // Отображаем заметку, если она есть (до 2 строк)
                 if (!work.description.isNullOrEmpty()) {
                     Text(
                         text = work.description!!,

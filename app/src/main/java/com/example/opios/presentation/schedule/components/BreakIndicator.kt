@@ -51,7 +51,7 @@ fun BreakIndicator(startMinutes: Int, endMinutes: Int) {
             Text(
                 text = "окно с ${formatMinutes(startMinutes)} до ${formatMinutes(endMinutes)}",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSecondary
             )
         }
     }

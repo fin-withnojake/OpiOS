@@ -1,6 +1,7 @@
 package com.example.opios.presentation.marks.sections
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.opios.domain.model.DetailItem
 import com.example.opios.domain.model.Subject
-import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.common.components.AppCard
 import com.example.opios.presentation.common.components.ProgressCircle
 import com.example.opios.presentation.common.theme.AppDimens
@@ -27,14 +27,14 @@ import com.example.opios.presentation.common.theme.getColorForGrade
 
 @Composable
 fun SubjectDetailScreen(subject: Subject, onBack: () -> Unit) {
+    // Полноэкранный фон, чтобы скрыть основной список под собой
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background) // добавляем фон
     ) {
-        AppTopBar(
-            title = "",
-            onBack = onBack
-        )
-
+        // Убираем AppTopBar, так как он теперь общий в MarksScreen
+        // Добавляем только контент, но с отступом сверху, чтобы не перекрывать верхнюю панель
         val color = subject.scoreForColor?.let { getColorForGrade(it.toString()) } ?: Color.Gray
 
         AppCard(
@@ -42,7 +42,12 @@ fun SubjectDetailScreen(subject: Subject, onBack: () -> Unit) {
             elevation = AppDimens.cardElevationLarge,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AppDimens.paddingLarge)
+                .padding(
+                    top = AppDimens.paddingLarge,   // отступ от верхней панели
+                    start = AppDimens.paddingLarge,
+                    end = AppDimens.paddingLarge,
+                    bottom = AppDimens.paddingLarge
+                )
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -81,6 +86,7 @@ fun SubjectDetailScreen(subject: Subject, onBack: () -> Unit) {
                     progress = if (subject.isFinished) 1f else subject.progress,
                     color = color,
                     text = displayText,
+                    textColor = MaterialTheme.colorScheme.onSurface,
                     size = 48.dp
                 )
             }

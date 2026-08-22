@@ -58,6 +58,7 @@ fun SubjectItem(subject: Subject, onClick: () -> Unit) {
                 progress = if (subject.isFinished) 1f else subject.progress,
                 color = color,
                 text = displayText,
+                textColor = MaterialTheme.colorScheme.onSurface,
                 size = 48.dp
             )
         }

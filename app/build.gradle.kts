@@ -59,6 +59,17 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-icons-extended")
 
+    // ---- СЕТЬ (Retrofit + OkHttp + Moshi) ----
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-moshi:2.9.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("com.squareup.moshi:moshi:1.15.0")
+    implementation("com.squareup.moshi:moshi-kotlin:1.15.0")
+    // (OkHttp уже есть, можно оставить только одну строку)
+
+    // ---- JSoup больше не нужен, можно удалить ----
+    // implementation("org.jsoup:jsoup:1.17.2")   // <-- УДАЛИТЬ
+
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
@@ -71,7 +82,9 @@ dependencies {
     // ---------- Room (стабильная 2.6.1) ----------
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    kapt(libs.androidx.room.compiler)   // kapt теперь распознаётся
+    kapt(libs.androidx.room.compiler)
+
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     // Тестирование
     testImplementation(libs.junit)

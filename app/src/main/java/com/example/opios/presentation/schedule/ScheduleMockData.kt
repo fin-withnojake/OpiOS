@@ -18,6 +18,7 @@ object ScheduleMockData {
     )
 
     private val types = listOf("Лекция", "Практика", "Семинар", "Лабораторная", "Физкультура")
+
     private val teachers = listOf(
         "Смирнов А.И.",
         "Петрова Е.В.",

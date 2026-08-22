@@ -7,9 +7,13 @@ import java.util.*
 
 fun getDaysUntilDeadline(dueDate: String?): Int? {
     if (dueDate == null) return null
+    // Ожидаем ровно 8 цифр
+    if (dueDate.length != 8 || !dueDate.all { it.isDigit() }) return null
+
     return try {
-        val format = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()) // изменён формат
-        val deadline = format.parse(dueDate)
+        // Парсим как ddMMyyyy
+        val format = SimpleDateFormat("ddMMyyyy", Locale.getDefault())
+        val deadline = format.parse(dueDate) ?: return null
         val today = Calendar.getInstance()
         today.set(Calendar.HOUR_OF_DAY, 0)
         today.set(Calendar.MINUTE, 0)

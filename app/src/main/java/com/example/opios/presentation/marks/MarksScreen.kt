@@ -1,191 +1,234 @@
 package com.example.opios.presentation.marks
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.opios.domain.model.Subject
 import com.example.opios.presentation.common.AppTopBar
-import com.example.opios.presentation.common.components.RefreshableLazyColumn
+import com.example.opios.presentation.common.components.AppCard
+import com.example.opios.presentation.common.components.ProgressCircle
 import com.example.opios.presentation.common.theme.AppDimens
-import com.example.opios.presentation.common.utils.detailEnterTransition
-import com.example.opios.presentation.common.utils.detailExitTransition
-import com.example.opios.presentation.marks.components.SubjectItem
+import com.example.opios.presentation.common.theme.getColorForGrade
 import com.example.opios.presentation.marks.sections.SubjectDetailScreen
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-enum class SortOrder {
-    ALPHABETICAL,
-    BY_SCORE_ASC,
-    BY_SCORE_DESC
-}
 
 @Composable
 fun MarksScreen() {
     val currentSemesterKey = "spring2025"
-    var selectedSemester by remember { mutableStateOf(mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()) }
+    var selectedSemester by remember {
+        mutableStateOf(
+            mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()
+        )
+    }
     var expandedSemester by remember { mutableStateOf(false) }
-    var selectedSubject by remember { mutableStateOf<Subject?>(null) }
-    var sortOrder by remember { mutableStateOf(SortOrder.ALPHABETICAL) }
-    var expandedSort by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
 
-    val coroutineScope = rememberCoroutineScope()
+    var selectedSubject by remember { mutableStateOf<Subject?>(null) }
+    var isClosing by remember { mutableStateOf(false) }
+    var lastSubject by remember { mutableStateOf<Subject?>(null) }
+
     val listState = rememberLazyListState()
 
     BackHandler(enabled = selectedSubject != null) {
+        lastSubject = selectedSubject
         selectedSubject = null
+        isClosing = true
     }
 
-    val currentKey = if (selectedSubject != null) "detail" else "main"
+    val configuration = LocalConfiguration.current
+    val screenWidthPx = with(LocalDensity.current) {
+        configuration.screenWidthDp.dp.toPx()
+    }
+
+    val offset by animateFloatAsState(
+        targetValue = if (isClosing) screenWidthPx else 0f,
+        animationSpec = tween(350),
+        label = "detail_offset"
+    )
+
+    LaunchedEffect(offset) {
+        if (offset == screenWidthPx && isClosing) {
+            isClosing = false
+            lastSubject = null
+        }
+    }
+
+    val topBarTitle = if (selectedSubject != null) {
+        selectedSubject!!.name
+    } else {
+        "Зачётка"
+    }
+
+    val showDetail = selectedSubject != null || (isClosing && lastSubject != null)
+    val detailSubject = selectedSubject ?: lastSubject
 
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
-            title = "Зачётка",
+            title = topBarTitle,
+            onBack = if (selectedSubject != null) {
+                {
+                    lastSubject = selectedSubject
+                    selectedSubject = null
+                    isClosing = true
+                }
+            } else null,
             actions = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(
-                        onClick = { expandedSemester = true }
-                    ) {
-                        Text(text = selectedSemester?.label ?: "Выберите семестр")
-                    }
-                    DropdownMenu(
-                        expanded = expandedSemester,
-                        onDismissRequest = { expandedSemester = false }
-                    ) {
-                        mockSemesters.forEach { semester ->
-                            val isCurrent = semester.key == currentSemesterKey
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = semester.label,
-                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    selectedSemester = semester
-                                    expandedSemester = false
-                                }
-                            )
+                    if (selectedSubject == null && !isClosing) {
+                        TextButton(onClick = { expandedSemester = true }) {
+                            Text(text = selectedSemester?.label ?: "Выберите семестр")
                         }
-                    }
-
-                    IconButton(
-                        onClick = { expandedSort = true }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = "Сортировка"
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = expandedSort,
-                        onDismissRequest = { expandedSort = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("По алфавиту") },
-                            onClick = {
-                                sortOrder = SortOrder.ALPHABETICAL
-                                expandedSort = false
+                        DropdownMenu(
+                            expanded = expandedSemester,
+                            onDismissRequest = { expandedSemester = false }
+                        ) {
+                            mockSemesters.forEach { semester ->
+                                val isCurrent = semester.key == currentSemesterKey
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = semester.label,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedSemester = semester
+                                        expandedSemester = false
+                                    }
+                                )
                             }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("По возрастанию баллов") },
-                            onClick = {
-                                sortOrder = SortOrder.BY_SCORE_ASC
-                                expandedSort = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("По убыванию баллов") },
-                            onClick = {
-                                sortOrder = SortOrder.BY_SCORE_DESC
-                                expandedSort = false
-                            }
-                        )
+                        }
                     }
                 }
             }
         )
 
-        AnimatedContent(
-            targetState = currentKey,
-            transitionSpec = {
-                val isForward = targetState == "detail" && initialState == "main"
-                detailEnterTransition(isForward) togetherWith detailExitTransition(isForward)
-            },
-            modifier = Modifier.fillMaxSize()
-        ) { key ->
-            when (key) {
-                "main" -> {
-                    val subjects = selectedSemester?.subjects ?: emptyList()
-                    val sortedSubjects = when (sortOrder) {
-                        SortOrder.ALPHABETICAL -> subjects.sortedBy { it.name }
-                        SortOrder.BY_SCORE_ASC -> subjects.sortedBy { it.scoreForColor ?: 0.0 }
-                        SortOrder.BY_SCORE_DESC -> subjects.sortedByDescending { it.scoreForColor ?: 0.0 }
-                    }
+        Box(modifier = Modifier.fillMaxSize()) {
+            val subjects = selectedSemester?.subjects ?: emptyList()
 
-                    RefreshableLazyColumn(
-                        items = sortedSubjects,
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(1500L)
-                                selectedSemester = mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()
-                                isRefreshing = false
-                            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = AppDimens.paddingLarge),
+                verticalArrangement = Arrangement.spacedBy(AppDimens.paddingSmall)
+            ) {
+                items(
+                    items = subjects,
+                    key = { it.id }
+                ) { subject ->
+                    val color = subject.scoreForColor?.let { getColorForGrade(it.toString()) } ?: Color.Gray
+                    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+                    val alpha = if (isDark) 0.25f else 0.12f
+                    val cardBackground = color.copy(alpha = alpha)
+
+                    AppCard(
+                        onClick = {
+                            isClosing = false
+                            selectedSubject = subject
+                            lastSubject = null
                         },
-                        state = listState,
-                        contentPadding = PaddingValues(horizontal = AppDimens.paddingLarge),
-                        key = { it.id },
-                        emptyContent = {
-                            EmptyStateView()
+                        modifier = Modifier.padding(vertical = AppDimens.paddingSmall),
+                        containerColor = cardBackground
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = subject.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontSize = 18.sp
+                                )
+                                Text(
+                                    text = subject.examType,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            val displayText = when {
+                                subject.isFinished && subject.grade.contains("Зачтено", ignoreCase = true) -> "✓"
+                                subject.isFinished -> subject.grade
+                                subject.progress > 0f -> subject.currentSum?.let { "%.1f".format(it) } ?: "…"
+                                else -> "…"
+                            }
+
+                            ProgressCircle(
+                                progress = if (subject.isFinished) 1f else subject.progress,
+                                color = color,
+                                text = displayText,
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                size = 48.dp
+                            )
                         }
-                    ) { subject ->
-                        SubjectItem(
-                            subject = subject,
-                            onClick = { selectedSubject = subject }
-                        )
                     }
                 }
-                "detail" -> {
-                    selectedSubject?.let { subject ->
-                        SubjectDetailScreen(
-                            subject = subject,
-                            onBack = { selectedSubject = null }
-                        )
+
+                if (subjects.isEmpty()) {
+                    item {
+                        EmptyStateView()
                     }
+                }
+            }
+
+            if (showDetail && detailSubject != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = offset
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures { /* поглощаем касания без визуального отклика */ }
+                        }
+                ) {
+                    SubjectDetailScreen(
+                        subject = detailSubject,
+                        onBack = {
+                            lastSubject = selectedSubject
+                            selectedSubject = null
+                            isClosing = true
+                        }
+                    )
                 }
             }
         }

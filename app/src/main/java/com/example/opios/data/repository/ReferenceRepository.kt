@@ -119,4 +119,8 @@ class ReferenceRepository(
     suspend fun getCourseById(id: String): CourseItem? {
         return courseDao.getCourseById(id)?.toDomain()
     }
+
+    suspend fun insertAllLinks(links: List<LinkItem>) {
+        linkDao.insertAll(links.map { it.toEntity() })
+    }
 }

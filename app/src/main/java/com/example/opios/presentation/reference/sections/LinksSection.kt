@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.opios.data.provider.SystemLinksProvider
 import com.example.opios.presentation.common.theme.AppDimens
 import com.example.opios.presentation.reference.LinkItem
 import com.example.opios.presentation.reference.components.LinkCard
@@ -40,14 +44,21 @@ fun LinksSection(
     onTabSelected: (Int) -> Unit,
     onEdit: (String) -> Unit,
     onDeleteRequest: (String) -> Unit,
-    visibilityStates: Map<String, Boolean>
+    visibilityStates: Map<String, Boolean>,
+    onLinkClick: (String) -> Unit
 ) {
     val filtered = links.filter { link ->
         filterSubject == null || link.subject == filterSubject
     }
 
-    val systemLinks = filtered.filter { it.isDefault }
-    val userLinks = filtered.filter { !it.isDefault }
+    // Сортируем системные ссылки по порядку из провайдера
+    val orderMap = SystemLinksProvider.systemLinks.mapIndexed { index, link -> link.id to index }.toMap()
+    val systemLinks = filtered
+        .filter { it.isDefault }
+        .sortedBy { orderMap[it.id] ?: Int.MAX_VALUE }
+    val userLinks = filtered
+        .filter { !it.isDefault }
+        .sortedBy { it.name }
     val pages = listOf(systemLinks, userLinks)
 
     val pagerState = rememberPagerState(
@@ -55,7 +66,6 @@ fun LinksSection(
         pageCount = { pages.size }
     )
 
-    // Синхронизация чипов с пейджером
     LaunchedEffect(selectedTab) {
         pagerState.animateScrollToPage(selectedTab)
     }
@@ -66,7 +76,7 @@ fun LinksSection(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Овальные чипы-вкладки
+        // Чипы-вкладки
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -102,28 +112,39 @@ fun LinksSection(
             }
         }
 
-        // Горизонтальный пейджер
+        // Контент с красивой заглушкой
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val currentList = pages[page]
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = AppDimens.paddingLarge),
-                verticalArrangement = Arrangement.spacedBy(AppDimens.paddingSmall)
-            ) {
-                if (currentList.isEmpty()) {
-                    item {
-                        Text(
-                            text = if (page == 0) "Нет системных ссылок" else "Нет пользовательских ссылок",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp)
-                        )
-                    }
-                } else {
+            val pageTitle = if (page == 0) "системных ссылок" else "пользовательских ссылок"
+
+            if (currentList.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (page == 0) {
+                            "Нет системных ссылок"
+                        } else {
+                            "У вас пока нет пользовательских ссылок.\nДобавьте первую!"
+                        },
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = AppDimens.paddingLarge,
+                        vertical = AppDimens.paddingLarge
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(AppDimens.paddingSmall)
+                ) {
                     items(currentList, key = { it.id }) { link ->
                         val isVisible = visibilityStates[link.id] ?: true
                         AnimatedVisibility(
@@ -136,7 +157,7 @@ fun LinksSection(
                                 link = link,
                                 onEdit = { onEdit(link.id) },
                                 onDeleteRequest = { onDeleteRequest(link.id) },
-                                onOpenLink = { /* контекст внутри LinkCard */ }
+                                onOpenLink = { onLinkClick(link.url) }
                             )
                         }
                     }

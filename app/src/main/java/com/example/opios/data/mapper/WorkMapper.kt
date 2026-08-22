@@ -8,7 +8,7 @@ fun WorkItem.toEntity(): WorkEntity {
         id = id,
         title = title,
         subject = subject,
-        dueDate = dueDate, // уже в формате dd-MM-yyyy
+        dueDate = dueDate, // уже в формате dd.MM.yyyy
         isCompleted = status,
         fileUrl = fileUrl,
         description = description,

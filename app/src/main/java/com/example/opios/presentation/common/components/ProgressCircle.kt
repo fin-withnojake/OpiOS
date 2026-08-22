@@ -3,6 +3,7 @@ package com.example.opios.presentation.common.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,8 +21,9 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ProgressCircle(
     progress: Float, // 0..1
-    color: Color,
+    color: Color,    // цвет дуги и границы
     text: String,
+    textColor: Color = MaterialTheme.colorScheme.onSurface, // цвет текста (по умолчанию чёрный/белый)
     size: Dp = 48.dp,
     strokeWidth: Dp = 4.dp
 ) {
@@ -61,7 +63,7 @@ fun ProgressCircle(
             text = text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = color
+            color = textColor // теперь текст всегда чёрный (или цвет по теме)
         )
     }
 }
