@@ -51,6 +51,8 @@ class SettingsViewModel(
         }
     }
 
+    // --- Преобразования ---
+
     private fun getThemeModeFromString(value: String): ThemeMode {
         return ThemeMode.values().find { it.value.equals(value, ignoreCase = true) } ?: ThemeMode.SYSTEM
     }
@@ -67,26 +69,27 @@ class SettingsViewModel(
         return LargeWidgetStyle.values().find { it.value.equals(value, ignoreCase = true) } ?: LargeWidgetStyle.WITH_TEACHER
     }
 
-    // --- Привязка ---
+    // --- Привязка аккаунтов ---
+
     fun connectVuzAccount() {
         prefs.setVuzAccountConnected(true)
-        _uiState.value = _uiState.value.copy(vuzAccountConnected = true)
+        _uiState.update { it.copy(vuzAccountConnected = true) }
     }
 
     fun connectDriveAccount() {
         prefs.setDriveAccountConnected(true)
-        _uiState.value = _uiState.value.copy(driveAccountConnected = true)
+        _uiState.update { it.copy(driveAccountConnected = true) }
     }
 
     fun connectMoodleAccount() {
         prefs.setMoodleAccountConnected(true)
-        _uiState.value = _uiState.value.copy(moodleAccountConnected = true)
+        _uiState.update { it.copy(moodleAccountConnected = true) }
     }
 
-    // --- Отвязка ---
+    // --- Отвязка аккаунтов ---
+
     fun unlinkVuzAccount() {
         viewModelScope.launch {
-            // Очищаем сохранённые куки вуза
             authManager.clearVuzCookies()
             prefs.setVuzAccountConnected(false)
             _uiState.update { it.copy(vuzAccountConnected = false) }
@@ -95,7 +98,6 @@ class SettingsViewModel(
 
     fun unlinkDriveAccount() {
         viewModelScope.launch {
-            // Очищаем токены Google Drive
             prefs.setDriveAccountConnected(false)
             _uiState.update { it.copy(driveAccountConnected = false) }
         }
@@ -103,30 +105,135 @@ class SettingsViewModel(
 
     fun unlinkMoodleAccount() {
         viewModelScope.launch {
-            // Очищаем куки Moodle
             authManager.clearMoodleCookies()
             prefs.setMoodleAccountConnected(false)
             _uiState.update { it.copy(moodleAccountConnected = false) }
         }
     }
 
-    // --- Остальные методы (без изменений) ---
-    fun refreshGroupFromProfile() { /* ... */ }
-    fun selectGroup(groupId: Int, groupName: String) { /* ... */ }
-    fun toggleWidgetsScreen(show: Boolean) { /* ... */ }
-    fun setThemeMode(mode: ThemeMode) { /* ... */ }
-    fun setNotificationsEnabled(enabled: Boolean) { /* ... */ }
-    fun setRemindTime(time: RemindTime) { /* ... */ }
-    fun setUserGroup(group: String) { /* ... */ }
-    fun setBatterySaver(enabled: Boolean) { /* ... */ }
-    fun setShowNextEarly(enabled: Boolean) { /* ... */ }
-    fun setShowTomorrow(enabled: Boolean) { /* ... */ }
-    fun setSmallWidgetStyle(style: SmallWidgetStyle) { /* ... */ }
-    fun setLargeWidgetStyle(style: LargeWidgetStyle) { /* ... */ }
-    fun setHideTeacher(enabled: Boolean) { /* ... */ }
-    fun setHidePast(enabled: Boolean) { /* ... */ }
-    fun forceSync() { /* ... */ }
-    fun resetOnboarding() { /* ... */ }
+    // --- Группа ---
+
+    fun refreshGroupFromProfile() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGroupLoading = true) }
+            try {
+                val groupId = authManager.fetchGroupId()
+                Log.d("SettingsVM", "fetchGroupId returned: $groupId")
+                if (groupId != null) {
+                    prefs.setGroupId(groupId)
+                    prefs.setGroup(groupId.toString())
+                    _uiState.update {
+                        it.copy(
+                            userGroup = groupId.toString(),
+                            isGroupLoading = false
+                        )
+                    }
+                    Log.d("SettingsVM", "Group saved: $groupId")
+                } else {
+                    _uiState.update { it.copy(isGroupLoading = false) }
+                    Log.w("SettingsVM", "Group not found")
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isGroupLoading = false) }
+                Log.e("SettingsVM", "Error refreshing group", e)
+            }
+        }
+    }
+
+    fun selectGroup(groupId: Int, groupName: String) {
+        prefs.setGroupId(groupId)
+        prefs.setGroup(groupName)
+        _uiState.update { it.copy(userGroup = groupName) }
+    }
+
+    // --- Экран виджетов ---
+
+    fun toggleWidgetsScreen(show: Boolean) {
+        _uiState.update { it.copy(isWidgetsScreen = show) }
+        if (show) {
+            Log.d("SettingsVM", "Widgets screen opened")
+        } else {
+            Log.d("SettingsVM", "Widgets screen closed")
+        }
+    }
+
+    // --- Настройки приложения ---
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.setThemeMode(mode.value)
+        _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        prefs.setNotificationsEnabled(enabled)
+        _uiState.update { it.copy(notificationsEnabled = enabled) }
+    }
+
+    fun setRemindTime(time: RemindTime) {
+        prefs.setRemindTime(time.minutes)
+        _uiState.update { it.copy(remindTime = time) }
+    }
+
+    fun setUserGroup(group: String) {
+        prefs.setGroup(group)
+        _uiState.update { it.copy(userGroup = group) }
+        group.toIntOrNull()?.let { prefs.setGroupId(it) }
+    }
+
+    fun setBatterySaver(enabled: Boolean) {
+        prefs.setBatterySaverEnabled(enabled)
+        _uiState.update { it.copy(batterySaver = enabled) }
+    }
+
+    fun setShowNextEarly(enabled: Boolean) {
+        prefs.setShowNextEarlyEnabled(enabled)
+        _uiState.update { it.copy(showNextEarly = enabled) }
+    }
+
+    fun setShowTomorrow(enabled: Boolean) {
+        prefs.setShowTomorrowEnabled(enabled)
+        _uiState.update { it.copy(showTomorrow = enabled) }
+    }
+
+    // --- Стили виджетов ---
+
+    fun setSmallWidgetStyle(style: SmallWidgetStyle) {
+        prefs.setSmallWidgetStyle(style.value)
+        _uiState.update { it.copy(smallWidgetStyle = style) }
+    }
+
+    fun setLargeWidgetStyle(style: LargeWidgetStyle) {
+        prefs.setLargeWidgetStyle(style.value)
+        _uiState.update { it.copy(largeWidgetStyle = style) }
+    }
+
+    fun setHideTeacher(enabled: Boolean) {
+        prefs.setHideTeacherEnabled(enabled)
+        _uiState.update { it.copy(hideTeacher = enabled) }
+    }
+
+    fun setHidePast(enabled: Boolean) {
+        prefs.setHidePastEnabled(enabled)
+        _uiState.update { it.copy(hidePast = enabled) }
+    }
+
+    // --- Синхронизация ---
+
+    fun forceSync() {
+        val now = SimpleDateFormat("Сегодня, HH:mm", Locale.getDefault()).format(Date())
+        prefs.setLastSyncTime(now)
+        _uiState.update { it.copy(lastSyncTime = now) }
+        Log.d("SettingsVM", "Force sync executed at $now")
+    }
+
+    // --- Онбординг ---
+
+    fun resetOnboarding() {
+        prefs.setOnboardingCompleted(false)
+        Log.d("SettingsVM", "Onboarding reset")
+    }
+
+    // --- Factory ---
 
     class Factory(
         private val prefs: PreferencesManager,

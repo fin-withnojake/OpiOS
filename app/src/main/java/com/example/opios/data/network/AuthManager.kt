@@ -125,9 +125,21 @@ class AuthManager(private val context: Context) {
 
     private fun parseGroupId(html: String): Int? {
         val doc = Jsoup.parse(html)
+        // Ищем элемент <p>, содержащий <strong>Группа</strong>
         val p = doc.select("p:has(strong:containsOwn(Группа))").firstOrNull()
-        p?.text()?.let {
-            val match = Regex("\\b\\d{4,}\\b").find(it)
+        if (p != null) {
+            // Извлекаем текст после удаления содержимого strong
+            // Получаем собственный текст (узлы текста, не включая strong)
+            val ownText = p.ownText() // это будет "22101" (или пробелы + цифры)
+            val trimmed = ownText.trim()
+            if (trimmed.isNotEmpty()) {
+                // Ищем число из 4+ цифр
+                val match = Regex("\\b\\d{4,}\\b").find(trimmed)
+                return match?.value?.toIntOrNull()
+            }
+            // Fallback: если ownText пустой, берём весь текст и ищем цифры
+            val fullText = p.text()
+            val match = Regex("\\b\\d{4,}\\b").find(fullText)
             return match?.value?.toIntOrNull()
         }
         return null
@@ -153,6 +165,12 @@ class AuthManager(private val context: Context) {
     fun clearMoodleCookies() {
         logout(HOST_MOODLE)
     }
+
+    fun logCookies(host: String) {
+        val cookies = loadCookiesForHost(host)
+        Log.d(TAG, "🍪 Cookies for $host: $cookies")
+    }
+
 
     // Очистка токенов Google Drive должна быть реализована в PreferencesManager,
     // так как они хранятся отдельно от кук.
