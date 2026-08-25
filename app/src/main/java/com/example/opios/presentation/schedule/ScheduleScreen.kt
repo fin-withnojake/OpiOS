@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.opios.data.local.AppDatabase
+import com.example.opios.data.local.PreferencesManager
 import com.example.opios.data.repository.ScheduleRepository
 import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.common.components.RefreshableLazyColumn
@@ -44,9 +45,14 @@ fun ScheduleScreen() {
     val application = context.applicationContext as Application
     val db = AppDatabase.getInstance(application)
     val repository = ScheduleRepository(db.scheduleEntryDao())
+    val preferences = remember { PreferencesManager(context) }
 
-    val viewModel = remember {
-        ScheduleViewModel(repository, 22102)
+    // Получаем текущую группу из PreferencesManager
+    val groupId = preferences.getGroupId()
+
+    // Создаём ViewModel, пересоздаём при изменении groupId
+    val viewModel = remember(groupId) {
+        ScheduleViewModel(repository, groupId)
     }
 
     val displayedDays by viewModel.displayedDays.collectAsState()

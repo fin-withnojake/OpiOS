@@ -1,6 +1,5 @@
 package com.example.opios.presentation.reference.components
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -24,10 +24,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import com.example.opios.presentation.common.components.AppCard
 import com.example.opios.presentation.common.theme.AppDimens
-import com.example.opios.presentation.reference.CourseItem
+import com.example.opios.presentation.reference.items.CourseItem
 
 @Composable
 fun CourseCard(
@@ -46,7 +45,25 @@ fun CourseCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(course.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(course.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    if (course.isFromMoodle) {
+                        Icon(
+                            imageVector = Icons.Default.Cloud,
+                            contentDescription = "Из Moodle",
+                            modifier = Modifier
+                                .size(16.dp)
+                                .padding(start = 4.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Moodle",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
+                }
                 Text(course.subject, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(
                     progress = course.progress / 100f,

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
+import com.example.opios.data.network.AuthManager
 import com.example.opios.data.local.PreferencesManager
 import com.example.opios.presentation.common.MainScreen
 import com.example.opios.presentation.common.theme.LocalDarkTheme
@@ -22,19 +23,20 @@ import com.example.opios.presentation.settings.ThemeMode
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: PreferencesManager
+    private lateinit var authManager: AuthManager
     private lateinit var settingsViewModel: SettingsViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         prefs = PreferencesManager(this)
+        authManager = AuthManager(this)
         settingsViewModel = ViewModelProvider(
             this,
-            SettingsViewModel.Factory(prefs)
+            SettingsViewModel.Factory(prefs, authManager)
         )[SettingsViewModel::class.java]
 
         setContent {
-            // Определяем, нужно ли показывать онбординг
             var showOnboarding by remember { mutableStateOf(!prefs.isOnboardingCompleted()) }
 
             val isSystemDark = isSystemInDarkTheme()
@@ -50,7 +52,6 @@ class MainActivity : ComponentActivity() {
             }
 
             if (showOnboarding) {
-                // Передаём preferencesManager, а не viewModel
                 OnboardingScreen(
                     preferencesManager = prefs,
                     onComplete = { showOnboarding = false }
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     OpiOSTheme(darkTheme = darkTheme) {
                         MainScreen(
                             settingsViewModel = settingsViewModel,
+                            authManager = authManager,
                             onOpenOnboarding = { showOnboarding = true }
                         )
                     }

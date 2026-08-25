@@ -21,3 +21,12 @@ data class ScheduleEntryEntity(
     val onlineLink: String? = null,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+/**
+
+val pairNumber: Int? = null,      // номер пары
+val subgroup: String? = null,     // подгруппа
+val spec: String? = null,         // спецификация
+val other: String? = null,        // прочее
+val warning: String? = null,      // предупреждение
+ */

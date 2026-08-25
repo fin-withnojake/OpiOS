@@ -26,8 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.opios.presentation.reference.CourseItem
-import com.example.opios.presentation.reference.ReferenceMockData
+import com.example.opios.presentation.reference.items.CourseItem
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -36,7 +35,8 @@ import kotlin.math.roundToInt
 fun CourseForm(
     initialCourse: CourseItem?,
     onSave: (CourseItem) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    subjects: List<String>  // <-- получаем список предметов
 ) {
     var title by remember { mutableStateOf(initialCourse?.title ?: "") }
     var subject by remember { mutableStateOf(initialCourse?.subject ?: "") }
@@ -44,7 +44,6 @@ fun CourseForm(
     var progress by remember { mutableStateOf(initialCourse?.progress ?: 0) }
 
     var subjectExpanded by remember { mutableStateOf(false) }
-    val subjects = ReferenceMockData.getSubjects()
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp)

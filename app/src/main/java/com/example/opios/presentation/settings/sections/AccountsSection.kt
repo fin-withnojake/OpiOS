@@ -1,38 +1,40 @@
 package com.example.opios.presentation.settings.sections
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.School
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.example.opios.presentation.common.theme.AppDimens
 import com.example.opios.presentation.settings.components.SettingsActionItem
 import com.example.opios.presentation.settings.components.SettingsGroup
 
 @Composable
-fun AccountsSection() {
+fun AccountsSection(
+    vuzConnected: Boolean,
+    driveConnected: Boolean,
+    moodleConnected: Boolean,
+    onVuzClick: () -> Unit,
+    onDriveClick: () -> Unit,
+    onMoodleClick: () -> Unit
+) {
     SettingsGroup(title = "Аккаунты и вход") {
         SettingsActionItem(
             label = "Аккаунт вуза (ПетрГУ)",
-            actionText = "Привязать",
-            onClick = { /* заглушка */ },
+            actionText = if (vuzConnected) "Подключён ✓" else "Привязать",
+            onClick = onVuzClick,
             icon = Icons.Filled.School
         )
         SettingsActionItem(
             label = "Google Drive",
-            actionText = "Привязать",
-            onClick = { /* заглушка */ },
+            actionText = if (driveConnected) "Подключён ✓" else "Привязать",
+            onClick = onDriveClick,
             icon = Icons.Filled.Cloud
         )
         SettingsActionItem(
             label = "Moodle",
-            actionText = "Привязать",
-            onClick = { /* заглушка */ },
-            icon = Icons.Filled.LibraryBooks
+            actionText = if (moodleConnected) "Подключён ✓" else "Привязать",
+            onClick = onMoodleClick,
+            icon = Icons.AutoMirrored.Filled.LibraryBooks
         )
     }
 }

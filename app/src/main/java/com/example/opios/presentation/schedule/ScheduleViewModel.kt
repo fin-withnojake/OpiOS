@@ -25,11 +25,17 @@ class ScheduleViewModel(
     private val _uiState = MutableStateFlow<ScheduleUiState>(ScheduleUiState.Loading)
     val uiState: StateFlow<ScheduleUiState> = _uiState.asStateFlow()
 
+    private val _allDays = MutableStateFlow<List<ScheduleDay>>(emptyList())
+    val allDays: StateFlow<List<ScheduleDay>> = _allDays.asStateFlow()
+
     private val _displayedDays = MutableStateFlow<List<ScheduleDay>>(emptyList())
     val displayedDays: StateFlow<List<ScheduleDay>> = _displayedDays.asStateFlow()
 
     private val _selectedDate = MutableStateFlow<Calendar?>(null)
     val selectedDate: StateFlow<Calendar?> = _selectedDate.asStateFlow()
+
+    private var isDataLoaded = false
+    private var isLoading = false   // флаг блокировки повторных вызовов
 
     private val dateFormatter = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
     private val apiDateFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
@@ -42,7 +48,6 @@ class ScheduleViewModel(
         cal
     }
 
-    // 🔥 Вычисляем конец семестра по правилам
     private val endDate: Calendar by lazy {
         val today = Calendar.getInstance()
         clearTime(today)
@@ -83,11 +88,16 @@ class ScheduleViewModel(
     init {
         _selectedDate.value = startDate.clone() as Calendar
         subscribeToDatabase()
-        loadSchedule()
+        // Не вызываем loadSchedule() здесь, это сделает subscribeToDatabase при необходимости
     }
 
     fun loadSchedule() {
+        if (isLoading || isDataLoaded) {
+            Log.d(TAG, "loadSchedule: skip, isLoading=$isLoading, isDataLoaded=$isDataLoaded")
+            return
+        }
         viewModelScope.launch {
+            isLoading = true
             Log.d(TAG, "loadSchedule: start")
             try {
                 var currentWeekStart = startDate.clone() as Calendar
@@ -107,11 +117,14 @@ class ScheduleViewModel(
                     currentWeekStart.add(Calendar.DAY_OF_YEAR, 7)
                 }
 
+                isDataLoaded = true
                 _uiState.value = ScheduleUiState.Success
                 Log.d(TAG, "loadSchedule: success")
             } catch (e: Exception) {
                 Log.e(TAG, "loadSchedule: error", e)
                 _uiState.value = ScheduleUiState.Error(e.message ?: "Ошибка загрузки")
+            } finally {
+                isLoading = false
             }
         }
     }
@@ -127,18 +140,36 @@ class ScheduleViewModel(
                 }
                 .collect { entries ->
                     Log.d(TAG, "subscribeToDatabase: collected ${entries.size} entries")
-                    val days = entries.toDomainDays()
-                    val localEndDate = startDate.clone() as Calendar
-                    localEndDate.add(Calendar.DAY_OF_YEAR, daysForward)
-                    val allDaysWithEmpty = generateEmptyDaysUntil(localEndDate, days)
-                    _displayedDays.value = allDaysWithEmpty
-                    if (_uiState.value is ScheduleUiState.Error && allDaysWithEmpty.isNotEmpty()) {
-                        _uiState.value = ScheduleUiState.Success
-                    }
-                    if (_uiState.value is ScheduleUiState.Loading && allDaysWithEmpty.isNotEmpty()) {
-                        _uiState.value = ScheduleUiState.Success
+
+                    if (entries.isNotEmpty() && !isDataLoaded) {
+                        isDataLoaded = true
+                        Log.d(TAG, "Data already in DB, skip loading")
+                        // Данные есть, просто обновляем UI
+                        updateDays(entries)
+                    } else if (entries.isEmpty() && !isDataLoaded) {
+                        Log.d(TAG, "No data in DB, loading...")
+                        // Запускаем загрузку, но не блокируем поток
+                        loadSchedule()
+                    } else {
+                        // Уже загружено или загружается, просто обновляем UI
+                        updateDays(entries)
                     }
                 }
+        }
+    }
+
+    private fun updateDays(entries: List<ScheduleEntryEntity>) {
+        val days = entries.toDomainDays()
+        val localEndDate = startDate.clone() as Calendar
+        localEndDate.add(Calendar.DAY_OF_YEAR, daysForward)
+        val allDaysWithEmpty = generateEmptyDaysUntil(localEndDate, days)
+        _allDays.value = allDaysWithEmpty
+        _displayedDays.value = allDaysWithEmpty
+        if (_uiState.value is ScheduleUiState.Error && allDaysWithEmpty.isNotEmpty()) {
+            _uiState.value = ScheduleUiState.Success
+        }
+        if (_uiState.value is ScheduleUiState.Loading && allDaysWithEmpty.isNotEmpty()) {
+            _uiState.value = ScheduleUiState.Success
         }
     }
 
@@ -161,12 +192,26 @@ class ScheduleViewModel(
     }
 
     fun filterDays(selectedDate: Calendar? = null) {
-        _displayedDays.value = _displayedDays.value // не меняем список
-        _selectedDate.value = selectedDate ?: startDate.clone() as Calendar
+        val all = _allDays.value
+        val targetDate = selectedDate ?: _selectedDate.value
+
+        val filtered = if (targetDate != null) {
+            all.filter { it.date.after(targetDate) || it.date.timeInMillis == targetDate.timeInMillis }
+                .sortedBy { it.date.timeInMillis }
+        } else {
+            all
+        }
+
+        _displayedDays.value = filtered
+        _selectedDate.value = targetDate
     }
 
     fun selectDate(date: Calendar) {
         filterDays(date)
+    }
+
+    fun resetToToday() {
+        filterDays(startDate.clone() as Calendar)
     }
 
     fun search(query: String): List<SearchResult> {
@@ -176,12 +221,12 @@ class ScheduleViewModel(
         val typePrefix = "тип:"
         return if (lower.startsWith(typePrefix)) {
             val type = lower.removePrefix(typePrefix)
-            _displayedDays.value.flatMap { day ->
+            _allDays.value.flatMap { day ->
                 day.lessons.filter { it.type.lowercase().contains(type) }
                     .map { SearchResult(it, day.date) }
             }
         } else {
-            _displayedDays.value.flatMap { day ->
+            _allDays.value.flatMap { day ->
                 day.lessons.filter { lesson ->
                     lesson.subject.lowercase().contains(lower) ||
                             lesson.teacher.lowercase().contains(lower) ||

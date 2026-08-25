@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.common.theme.AppDimens
@@ -26,7 +25,9 @@ import com.example.opios.presentation.settings.widgets.WidgetsContent
 fun SettingsScreen(
     navController: NavController,
     viewModel: SettingsViewModel,
-    onOpenOnboarding: () -> Unit // новый параметр
+    onOpenOnboarding: () -> Unit,
+    onOpenAuth: () -> Unit,
+    onOpenMoodleAuth: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isWidgetsScreen = uiState.isWidgetsScreen
@@ -65,7 +66,9 @@ fun SettingsScreen(
                     uiState = uiState,
                     viewModel = viewModel,
                     onNavigateToWidgets = { viewModel.toggleWidgetsScreen(true) },
-                    onOpenOnboarding = onOpenOnboarding // передаём дальше
+                    onOpenOnboarding = onOpenOnboarding,
+                    onOpenAuth = onOpenAuth,
+                    onOpenMoodleAuth = onOpenMoodleAuth
                 )
             } else {
                 WidgetsContent(
@@ -82,9 +85,18 @@ private fun MainSettingsContent(
     uiState: SettingsUiState,
     viewModel: SettingsViewModel,
     onNavigateToWidgets: () -> Unit,
-    onOpenOnboarding: () -> Unit // новый параметр
+    onOpenOnboarding: () -> Unit,
+    onOpenAuth: () -> Unit,
+    onOpenMoodleAuth: () -> Unit
 ) {
-    AccountsSection()
+    AccountsSection(
+        vuzConnected = uiState.vuzAccountConnected,
+        driveConnected = uiState.driveAccountConnected,
+        moodleConnected = uiState.moodleAccountConnected,
+        onVuzClick = onOpenAuth,
+        onDriveClick = { /* заглушка */ },
+        onMoodleClick = onOpenMoodleAuth
+    )
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
     AppSettingsSection(
@@ -92,14 +104,15 @@ private fun MainSettingsContent(
         onThemeChange = viewModel::setThemeMode,
         onNotificationsToggle = viewModel::setNotificationsEnabled,
         onRemindTimeChange = viewModel::setRemindTime,
-        onGroupChange = { /* заглушка */ }
+        onRefreshGroup = viewModel::refreshGroupFromProfile,
+        onSelectGroup = viewModel::selectGroup
     )
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
     WidgetsSection(onNavigateToWidgets = onNavigateToWidgets)
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
-    SyncSection(onOpenOnboarding = onOpenOnboarding) // передаём
+    SyncSection(onOpenOnboarding = onOpenOnboarding)
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
     AboutSection()

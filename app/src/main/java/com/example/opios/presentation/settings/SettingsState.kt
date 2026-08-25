@@ -1,8 +1,5 @@
 package com.example.opios.presentation.settings
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
@@ -19,5 +16,6 @@ data class SettingsUiState(
     val driveAccountConnected: Boolean = false,
     val moodleAccountConnected: Boolean = false,
     val lastSyncTime: String = "",
-    val isWidgetsScreen: Boolean = false  // переключение между основным экраном и виджетами
+    val isWidgetsScreen: Boolean = false,
+    val isGroupLoading: Boolean = false
 )

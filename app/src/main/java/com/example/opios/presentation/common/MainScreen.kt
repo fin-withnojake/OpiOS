@@ -16,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.example.opios.presentation.auth.AuthWebViewScreen
 import com.example.opios.presentation.common.utils.*
 import com.example.opios.presentation.marks.MarksScreen
 import com.example.opios.presentation.reference.ReferenceScreen
@@ -23,6 +24,7 @@ import com.example.opios.presentation.schedule.ScheduleScreen
 import com.example.opios.presentation.services.ServicesScreen
 import com.example.opios.presentation.settings.SettingsScreen
 import com.example.opios.presentation.settings.SettingsViewModel
+import com.example.opios.data.network.AuthManager
 
 sealed class Screen(
     val route: String,
@@ -33,12 +35,15 @@ sealed class Screen(
     object Schedule : Screen("schedule", "Расписание", Icons.Filled.Event)
     object Reference : Screen("reference", "Справочник", Icons.Filled.Book)
     object Services : Screen("services", "Сервисы", Icons.Filled.Widgets)
-    object Settings : Screen("settings", "Настройки", Icons.Filled.School) // временно
+    object Settings : Screen("settings", "Настройки", Icons.Filled.School)
+    object Auth : Screen("auth", "Вход в ПетрГУ", Icons.Filled.School)
+    object MoodleAuth : Screen("moodle_auth", "Вход в Moodle", Icons.Filled.School)
 }
 
 @Composable
 fun MainScreen(
     settingsViewModel: SettingsViewModel,
+    authManager: AuthManager,
     onOpenOnboarding: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -56,9 +61,8 @@ fun MainScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Services.route,
+            startDestination = Screen.Schedule.route,
             modifier = Modifier.padding(innerPadding),
-            // Применяем анимации
             enterTransition = { fadeEnterTransition() },
             exitTransition = { fadeExitTransition() },
             popEnterTransition = { fadeEnterTransition() },
@@ -102,9 +106,40 @@ fun MainScreen(
                     SettingsScreen(
                         navController = navController,
                         viewModel = settingsViewModel,
-                        onOpenOnboarding = onOpenOnboarding
+                        onOpenOnboarding = onOpenOnboarding,
+                        onOpenAuth = { navController.navigate(Screen.Auth.route) },
+                        onOpenMoodleAuth = { navController.navigate(Screen.MoodleAuth.route) }
                     )
                 }
+            }
+
+            composable(Screen.Auth.route) {
+                AuthWebViewScreen(
+                    authManager = authManager,
+                    loginUrl = "https://student.petrsu.ru/auth/login",
+                    successUrlPattern = "profile/index",
+                    host = "student.petrsu.ru",
+                    onLoginSuccess = {
+                        settingsViewModel.connectVuzAccount()
+                        settingsViewModel.refreshGroupFromProfile()
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Screen.MoodleAuth.route) {
+                AuthWebViewScreen(
+                    authManager = authManager,
+                    loginUrl = "https://moodle2.petrsu.ru/login/index.php",
+                    successUrlPattern = "moodle2.petrsu.ru",
+                    host = "moodle2.petrsu.ru",
+                    onLoginSuccess = {
+                        settingsViewModel.connectMoodleAccount()
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }

@@ -5,7 +5,7 @@ import com.example.opios.data.local.dao.LinkDao
 import com.example.opios.data.local.dao.WorkDao
 import com.example.opios.data.mapper.toDomain
 import com.example.opios.data.mapper.toEntity
-import com.example.opios.presentation.reference.CourseItem
+import com.example.opios.presentation.reference.items.CourseItem
 import com.example.opios.presentation.reference.LinkItem
 import com.example.opios.presentation.reference.WorkItem
 import kotlinx.coroutines.flow.Flow
@@ -100,6 +100,14 @@ class ReferenceRepository(
 
     suspend fun deleteCourse(course: CourseItem) {
         courseDao.deleteCourse(course.toEntity())
+    }
+
+    suspend fun insertAllCourses(courses: List<CourseItem>) {
+        courseDao.insertAll(courses.map { it.toEntity() })
+    }
+
+    suspend fun deleteAllMoodleCourses() {
+        courseDao.deleteMoodleCourses()
     }
 
     fun getAllCoursesFlow(): Flow<List<CourseItem>> {

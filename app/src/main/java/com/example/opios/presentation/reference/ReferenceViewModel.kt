@@ -5,8 +5,11 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.opios.data.network.AuthManager
+import com.example.opios.data.network.MoodleCourseParser
 import com.example.opios.data.provider.SystemLinksProvider
 import com.example.opios.data.repository.ReferenceRepository
+import com.example.opios.presentation.reference.items.CourseItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +21,8 @@ import java.util.*
 
 class ReferenceViewModel(
     application: Application,
-    private val repository: ReferenceRepository
+    private val repository: ReferenceRepository,
+    private val authManager: AuthManager
 ) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
@@ -27,7 +31,6 @@ class ReferenceViewModel(
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
-        // Подписка на изменения ссылок
         viewModelScope.launch {
             repository.getAllLinksFlow().collect { links ->
                 Log.d("ReferenceVM", "Links collected: ${links.size}")
@@ -35,7 +38,6 @@ class ReferenceViewModel(
             }
         }
 
-        // Подписки на работы и курсы
         viewModelScope.launch {
             repository.getActiveWorksFlow().collect { works ->
                 _uiState.update { it.copy(works = works) }
@@ -47,10 +49,17 @@ class ReferenceViewModel(
             }
         }
 
-        // Инициализация системных ссылок (только при первом запуске)
         viewModelScope.launch {
             val systemLinksAdded = prefs.getBoolean("system_links_added", false)
-            if (!systemLinksAdded) {
+            // Проверяем, есть ли вообще ссылки в БД
+            val existingLinks = repository.getAllLinks()
+            if (existingLinks.isEmpty()) {
+                // Если ссылок нет, вставляем системные (даже если флаг true)
+                Log.d("ReferenceVM", "Links empty, restoring system links")
+                repository.insertAllLinks(SystemLinksProvider.systemLinks)
+                prefs.edit().putBoolean("system_links_added", true).apply()
+            } else if (!systemLinksAdded) {
+                // Первый запуск – вставляем системные
                 Log.d("ReferenceVM", "First launch: inserting system links")
                 repository.insertAllLinks(SystemLinksProvider.systemLinks)
                 prefs.edit().putBoolean("system_links_added", true).apply()
@@ -60,7 +69,6 @@ class ReferenceViewModel(
             }
         }
 
-        // Проверка архивации
         viewModelScope.launch {
             checkAndArchive()
         }
@@ -69,7 +77,6 @@ class ReferenceViewModel(
     data class UiState(
         val currentSection: String? = null,
 
-        // Works
         val works: List<WorkItem> = emptyList(),
         val currentWorkId: String? = null,
         val isAddingWork: Boolean = false,
@@ -77,40 +84,66 @@ class ReferenceViewModel(
         val filterSubject: String? = null,
         val workVisibilityStates: Map<String, Boolean> = emptyMap(),
 
-        // Links
         val links: List<LinkItem> = emptyList(),
         val currentLinkId: String? = null,
         val isAddingLink: Boolean = false,
         val filterLinkSubject: String? = null,
         val linkVisibilityStates: Map<String, Boolean> = emptyMap(),
-        val selectedLinksTab: Int = 0, // 0 - системные, 1 - пользовательские
+        val selectedLinksTab: Int = 0,
 
-        // Courses
         val courses: List<CourseItem> = emptyList(),
         val currentCourseId: String? = null,
         val isAddingCourse: Boolean = false,
         val filterCourseSubject: String? = null,
         val courseVisibilityStates: Map<String, Boolean> = emptyMap(),
+        val isSyncingMoodle: Boolean = false,
+        val moodleSyncError: String? = null,
 
-        // Archive
         val archiveFilterType: String? = null,
         val archiveFilterSubject: String? = null,
         val showArchiveFilterDialog: Boolean = false,
         val tempArchiveFilterType: String? = null,
         val tempArchiveFilterSubject: String? = null,
 
-        // Dialogs
         val showFilterDialog: Boolean = false,
         val showCourseFilterDialog: Boolean = false,
         val showDeleteDialog: Boolean = false,
         val itemToDelete: Pair<String, String>? = null,
 
-        // Temp filter values for Works/Links
         val tempFilterWorkType: String? = null,
         val tempFilterSubject: String? = null,
         val tempFilterLinkSubject: String? = null,
         val tempFilterCourseSubject: String? = null
     )
+
+    // ---- Синхронизация с Moodle ----
+    fun syncMoodleCourses() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingMoodle = true, moodleSyncError = null) }
+            try {
+                val isMoodleConnected = prefs.getBoolean("moodle_account_connected", false)
+                if (!isMoodleConnected) {
+                    _uiState.update { it.copy(isSyncingMoodle = false, moodleSyncError = "Аккаунт Moodle не привязан") }
+                    return@launch
+                }
+
+                val parser = MoodleCourseParser(authManager)
+                val moodleCourses = parser.fetchMoodleCourses()
+                if (moodleCourses.isEmpty()) {
+                    _uiState.update { it.copy(isSyncingMoodle = false, moodleSyncError = "Не удалось получить курсы из Moodle") }
+                    return@launch
+                }
+
+                repository.deleteAllMoodleCourses()
+                repository.insertAllCourses(moodleCourses)
+
+                _uiState.update { it.copy(isSyncingMoodle = false, moodleSyncError = null) }
+            } catch (e: Exception) {
+                Log.e("ReferenceVM", "Error syncing Moodle courses", e)
+                _uiState.update { it.copy(isSyncingMoodle = false, moodleSyncError = e.message ?: "Ошибка синхронизации") }
+            }
+        }
+    }
 
     // ---- Navigation ----
     fun navigateToSection(sectionId: String) {
@@ -178,9 +211,7 @@ class ReferenceViewModel(
         val current = _uiState.value
         viewModelScope.launch {
             if (current.isAddingWork) {
-                // Новая работа — сохраняем в БД
                 repository.insertWork(work)
-                // Добавляем в список вручную для мгновенного отображения (анимация)
                 val newVisibility = current.workVisibilityStates.toMutableMap().apply {
                     this[work.id] = false
                 }
@@ -191,13 +222,11 @@ class ReferenceViewModel(
                         isAddingWork = false
                     )
                 }
-                // Через 0.5 сек включаем видимость для анимации
                 delay(500)
                 val updatedMap = _uiState.value.workVisibilityStates.toMutableMap()
                 updatedMap[work.id] = true
                 _uiState.update { it.copy(workVisibilityStates = updatedMap) }
             } else {
-                // Редактирование существующей работы
                 repository.updateWork(work)
                 val newWorks = current.works.map { if (it.id == work.id) work else it }
                 _uiState.update {
@@ -219,7 +248,6 @@ class ReferenceViewModel(
             val work = _uiState.value.works.find { it.id == workId } ?: return@launch
             val updatedWork = work.copy(status = !work.status)
             repository.updateWork(updatedWork)
-            // Обновляем локально для мгновенного отклика
             val newWorks = _uiState.value.works.map { if (it.id == workId) updatedWork else it }
             _uiState.update { it.copy(works = newWorks) }
         }
@@ -245,19 +273,16 @@ class ReferenceViewModel(
         val lastCheck = prefs.getString(lastCheckKey, null)
         if (lastCheck != null) return
 
-        // Получаем все активные работы (не архивные)
         val works = _uiState.value.works.filter { !it.isArchived }
         val toArchive = works.filter { work ->
             work.dueDate != null && isDueDateInPastSemester(work.dueDate!!, year, month)
         }
 
         if (toArchive.isNotEmpty()) {
-            // Архивируем каждую работу
             toArchive.forEach { work ->
                 val archivedWork = work.copy(isArchived = true)
                 repository.updateWork(archivedWork)
             }
-            // Обновляем локальный список
             val updatedWorks = _uiState.value.works.map { work ->
                 if (toArchive.any { it.id == work.id }) work.copy(isArchived = true) else work
             }
@@ -299,7 +324,6 @@ class ReferenceViewModel(
         val current = _uiState.value
         viewModelScope.launch {
             if (current.isAddingLink) {
-                // Новая ссылка всегда пользовательская
                 val newLink = link.copy(isDefault = false)
                 repository.insertLink(newLink)
                 val newVisibility = current.linkVisibilityStates.toMutableMap().apply {
@@ -402,7 +426,6 @@ class ReferenceViewModel(
                 "works" -> {
                     val work = _uiState.value.works.find { it.id == id } ?: return@launch
                     repository.deleteWork(work)
-                    // Удаляем из списка с анимацией
                     val currentVisibility = _uiState.value.workVisibilityStates.toMutableMap()
                     currentVisibility[id] = false
                     _uiState.update { it.copy(workVisibilityStates = currentVisibility) }
@@ -579,5 +602,21 @@ class ReferenceViewModel(
             }
             else -> false
         }
+    }
+    // ---- Получение списков для фильтров из реальных данных ----
+    fun getSubjectsFromWorks(): List<String> {
+        return _uiState.value.works.map { it.subject }.distinct().sorted()
+    }
+
+    fun getSubjectsFromLinks(): List<String> {
+        return _uiState.value.links.map { it.subject }.distinct().sorted()
+    }
+
+    fun getSubjectsFromCourses(): List<String> {
+        return _uiState.value.courses.map { it.subject }.distinct().sorted()
+    }
+
+    fun getWorkTypes(): List<String> {
+        return _uiState.value.works.map { it.title }.distinct().sorted()
     }
 }

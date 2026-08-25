@@ -16,7 +16,6 @@ class PreferencesManager(context: Context) {
         private const val KEY_ONBOARDING_PAGE = "onboarding_page"
     }
 
-    // Онбординг
     fun isOnboardingCompleted(): Boolean =
         prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 
@@ -29,14 +28,12 @@ class PreferencesManager(context: Context) {
     fun setOnboardingPage(page: Int) =
         prefs.edit().putInt(KEY_ONBOARDING_PAGE, page).apply()
 
-    // --- Настройки темы ---
     fun getThemeMode(): String =
         prefs.getString(SettingsKeys.THEME_MODE, ThemeMode.SYSTEM.value)!!
 
     fun setThemeMode(mode: String) =
         prefs.edit().putString(SettingsKeys.THEME_MODE, mode).apply()
 
-    // --- Уведомления ---
     fun isNotificationsEnabled(): Boolean =
         prefs.getBoolean(SettingsKeys.NOTIFICATIONS_ENABLED, true)
 
@@ -49,22 +46,18 @@ class PreferencesManager(context: Context) {
     fun setRemindTime(minutes: Int) =
         prefs.edit().putInt(SettingsKeys.REMIND_TIME, minutes).apply()
 
-    // --- Данные пользователя ---
-    // Оставляем старые методы для совместимости (строковый вариант)
     fun getGroup(): String =
         prefs.getString(SettingsKeys.USER_GROUP, "31101")!!
 
     fun setGroup(group: String) =
         prefs.edit().putString(SettingsKeys.USER_GROUP, group).apply()
 
-    // Новые методы для числового groupId
     fun getGroupId(): Int =
-        prefs.getInt(SettingsKeys.USER_GROUP_ID, 22102) // дефолт 22102
+        prefs.getInt(SettingsKeys.USER_GROUP_ID, 22102)
 
     fun setGroupId(groupId: Int) =
         prefs.edit().putInt(SettingsKeys.USER_GROUP_ID, groupId).apply()
 
-    // --- Виджеты ---
     fun isBatterySaverEnabled(): Boolean =
         prefs.getBoolean(SettingsKeys.BATTERY_SAVER, true)
 
@@ -107,7 +100,6 @@ class PreferencesManager(context: Context) {
     fun setHidePastEnabled(enabled: Boolean) =
         prefs.edit().putBoolean(SettingsKeys.HIDE_PAST, enabled).apply()
 
-    // --- Подключенные аккаунты ---
     fun isVuzAccountConnected(): Boolean =
         prefs.getBoolean(SettingsKeys.VUZ_ACCOUNT_CONNECTED, false)
 
@@ -126,7 +118,6 @@ class PreferencesManager(context: Context) {
     fun setMoodleAccountConnected(connected: Boolean) =
         prefs.edit().putBoolean(SettingsKeys.MOODLE_ACCOUNT_CONNECTED, connected).apply()
 
-    // --- Время последней синхронизации ---
     fun getLastSyncTime(): String? =
         prefs.getString(SettingsKeys.LAST_SYNC_TIME, null)
 

@@ -27,8 +27,8 @@ interface CourseDao {
     @Delete
     suspend fun deleteCourse(course: CourseEntity)
 
-    @Query("DELETE FROM courses")
-    suspend fun deleteAll()
+    @Query("DELETE FROM courses WHERE isFromMoodle = 1")
+    suspend fun deleteMoodleCourses()
 
     @Query("SELECT * FROM courses ORDER BY title")
     fun getAllCoursesFlow(): Flow<List<CourseEntity>>

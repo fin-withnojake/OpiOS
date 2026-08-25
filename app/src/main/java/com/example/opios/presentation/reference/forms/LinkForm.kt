@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.opios.presentation.reference.LinkItem
-import com.example.opios.presentation.reference.ReferenceMockData
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,7 +32,8 @@ import java.util.UUID
 fun LinkForm(
     initialLink: LinkItem?,
     onSave: (LinkItem) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    subjects: List<String>  // <-- получаем список предметов
 ) {
     var name by remember { mutableStateOf(initialLink?.name ?: "") }
     var url by remember { mutableStateOf(initialLink?.url ?: "") }
@@ -41,7 +41,6 @@ fun LinkForm(
     var tag by remember { mutableStateOf(initialLink?.tag ?: "") }
 
     var subjectExpanded by remember { mutableStateOf(false) }
-    val subjects = ReferenceMockData.getSubjects()
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp)
@@ -64,7 +63,6 @@ fun LinkForm(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Предмет
         ExposedDropdownMenuBox(
             expanded = subjectExpanded,
             onExpandedChange = { subjectExpanded = it }

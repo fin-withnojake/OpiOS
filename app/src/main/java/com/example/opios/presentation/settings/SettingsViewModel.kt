@@ -1,19 +1,23 @@
 package com.example.opios.presentation.settings
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.opios.data.local.PreferencesManager
+import com.example.opios.data.network.AuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class SettingsViewModel(
-    private val prefs: PreferencesManager
+    private val prefs: PreferencesManager,
+    private val authManager: AuthManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -40,13 +44,13 @@ class SettingsViewModel(
                 vuzAccountConnected = prefs.isVuzAccountConnected(),
                 driveAccountConnected = prefs.isDriveAccountConnected(),
                 moodleAccountConnected = prefs.isMoodleAccountConnected(),
-                lastSyncTime = prefs.getLastSyncTime() ?: "Ещё не обновлялось"
+                lastSyncTime = prefs.getLastSyncTime() ?: "Ещё не обновлялось",
+                isGroupLoading = false
             )
             _uiState.value = state
         }
     }
 
-    // Вспомогательные функции преобразования
     private fun getThemeModeFromString(value: String): ThemeMode {
         return ThemeMode.values().find { it.value.equals(value, ignoreCase = true) } ?: ThemeMode.SYSTEM
     }
@@ -63,7 +67,39 @@ class SettingsViewModel(
         return LargeWidgetStyle.values().find { it.value.equals(value, ignoreCase = true) } ?: LargeWidgetStyle.WITH_TEACHER
     }
 
-    // Методы управления состоянием
+    fun refreshGroupFromProfile() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGroupLoading = true) }
+            try {
+                val groupId = authManager.fetchGroupId()
+                Log.d("SettingsVM", "fetchGroupId returned: $groupId")
+                if (groupId != null) {
+                    prefs.setGroupId(groupId)
+                    prefs.setGroup(groupId.toString())
+                    _uiState.update {
+                        it.copy(
+                            userGroup = groupId.toString(),
+                            isGroupLoading = false
+                        )
+                    }
+                    Log.d("SettingsVM", "Group saved: $groupId")
+                } else {
+                    _uiState.update { it.copy(isGroupLoading = false) }
+                    Log.w("SettingsVM", "Group not found")
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isGroupLoading = false) }
+                Log.e("SettingsVM", "Error refreshing group", e)
+            }
+        }
+    }
+
+    fun selectGroup(groupId: Int, groupName: String) {
+        prefs.setGroupId(groupId)
+        prefs.setGroup(groupName)
+        _uiState.update { it.copy(userGroup = groupName) }
+    }
+
     fun toggleWidgetsScreen(show: Boolean) {
         _uiState.value = _uiState.value.copy(isWidgetsScreen = show)
     }
@@ -148,12 +184,14 @@ class SettingsViewModel(
         prefs.setOnboardingCompleted(false)
     }
 
-    // Фабрика для создания ViewModel с параметром
-    class Factory(private val prefs: PreferencesManager) : ViewModelProvider.Factory {
+    class Factory(
+        private val prefs: PreferencesManager,
+        private val authManager: AuthManager
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-                return SettingsViewModel(prefs) as T
+                return SettingsViewModel(prefs, authManager) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -30,7 +31,6 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.opios.presentation.reference.ReferenceMockData
 import com.example.opios.presentation.reference.WorkItem
 import java.util.UUID
 
@@ -39,7 +39,8 @@ import java.util.UUID
 fun WorkForm(
     initialWork: WorkItem?,
     onSave: (WorkItem) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    subjects: List<String>  // <-- получаем список предметов
 ) {
     var title by remember { mutableStateOf(initialWork?.title ?: "") }
     var subject by remember { mutableStateOf(initialWork?.subject ?: "") }
@@ -47,32 +48,24 @@ fun WorkForm(
     var status by remember { mutableStateOf(initialWork?.status ?: false) }
     var fileUrl by remember { mutableStateOf(initialWork?.fileUrl ?: "") }
 
-    // Храним только цифры (максимум 8)
     var rawDigits by remember {
         mutableStateOf(
             initialWork?.dueDate?.takeIf { it.length == 8 && it.all { c -> c.isDigit() } } ?: ""
         )
     }
 
-    // VisualTransformation с правильным OffsetMapping
     val dateTransformation = remember {
         object : VisualTransformation {
             override fun filter(text: AnnotatedString): TransformedText {
-                // Извлекаем только цифры из введённой строки (она уже может содержать точки)
                 val digits = text.text.filter { it.isDigit() }.take(8)
-
-                // Строим отформатированную строку с точками
                 val formatted = buildString {
                     for (i in digits.indices) {
                         if (i == 2 || i == 4) append('.')
                         append(digits[i])
                     }
                 }
-
-                // Сопоставление позиций между сырой строкой (digits) и отформатированной
                 val offsetMapping = object : OffsetMapping {
                     override fun originalToTransformed(offset: Int): Int {
-                        // offset – позиция в цифровой строке (без точек)
                         if (offset == 0) return 0
                         var digitCount = 0
                         var pos = 0
@@ -87,9 +80,7 @@ fun WorkForm(
                         }
                         return pos
                     }
-
                     override fun transformedToOriginal(offset: Int): Int {
-                        // offset – позиция в отформатированной строке (с точками)
                         var digitCount = 0
                         var i = 0
                         while (i < offset && i < formatted.length) {
@@ -99,21 +90,18 @@ fun WorkForm(
                         return digitCount
                     }
                 }
-
                 return TransformedText(AnnotatedString(formatted), offsetMapping)
             }
         }
     }
 
     var subjectExpanded by remember { mutableStateOf(false) }
-    val subjects = ReferenceMockData.getSubjects()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Название работы
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
@@ -123,7 +111,6 @@ fun WorkForm(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Предмет
         ExposedDropdownMenuBox(
             expanded = subjectExpanded,
             onExpandedChange = { subjectExpanded = it }
@@ -162,11 +149,9 @@ fun WorkForm(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Дата сдачи с маской
         OutlinedTextField(
             value = rawDigits,
             onValueChange = { newValue ->
-                // Оставляем только цифры, максимум 8
                 val digits = newValue.filter { it.isDigit() }.take(8)
                 rawDigits = digits
             },
@@ -179,7 +164,6 @@ fun WorkForm(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Описание
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
@@ -190,7 +174,6 @@ fun WorkForm(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Ссылка на файл
         OutlinedTextField(
             value = fileUrl,
             onValueChange = { fileUrl = it },
@@ -199,9 +182,21 @@ fun WorkForm(
             singleLine = true,
             placeholder = { Text("https://drive.google.com/file/d/...") }
         )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Чекбокс "Сдана"
+        Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = status,
+                onCheckedChange = { status = it }
+            )
+            Text("Работа сдана")
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Кнопки
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)

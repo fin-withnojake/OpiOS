@@ -1,0 +1,142 @@
+package com.example.opios.data.network
+
+import android.content.Context
+import android.util.Log
+import android.webkit.CookieManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+import java.util.concurrent.ConcurrentHashMap
+
+private const val TAG = "AuthManager"
+
+class AuthManager(private val context: Context) {
+
+    private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+
+    val okHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .cookieJar(object : CookieJar {
+                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                    cookieStore[url.host] = cookies
+                    saveCookiesForHost(url.host, cookies)
+                    Log.d(TAG, "✅ Cookies saved from response: ${cookies.size} for ${url.host}")
+                }
+                override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                    val cookies = cookieStore[url.host] ?: loadCookiesForHost(url.host) ?: emptyList()
+                    Log.d(TAG, "📤 Loading cookies for ${url.host}: ${cookies.size}")
+                    return cookies
+                }
+            })
+            .build()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "auth_prefs"
+    }
+
+    private fun getCookiesKey(host: String) = "cookies_$host"
+
+    private fun saveCookiesForHost(host: String, cookies: List<Cookie>) {
+        val cookieString = cookies.joinToString(";") { "${it.name}=${it.value}" }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(getCookiesKey(host), cookieString)
+            .apply()
+        Log.d(TAG, "💾 Cookies saved for $host: $cookieString")
+    }
+
+    private fun loadCookiesForHost(host: String): List<Cookie>? {
+        val cookieString = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(getCookiesKey(host), null)
+        Log.d(TAG, "📖 Loading cookies for $host: $cookieString")
+        return cookieString?.let {
+            try {
+                it.split(";").mapNotNull { pair ->
+                    val parts = pair.split("=", limit = 2)
+                    if (parts.size == 2) {
+                        Cookie.Builder()
+                            .name(parts[0].trim())
+                            .value(parts[1].trim())
+                            .domain(host)
+                            .build()
+                    } else null
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "❌ Error parsing cookies", e)
+                null
+            }
+        }
+    }
+
+    fun isLoggedIn(host: String): Boolean {
+        val hasCookies = loadCookiesForHost(host)?.isNotEmpty() == true
+        Log.d(TAG, "🔑 isLoggedIn for $host: $hasCookies")
+        return hasCookies
+    }
+
+    fun setCookies(cookies: List<Cookie>, host: String) {
+        Log.d(TAG, "🔧 Setting cookies for $host: ${cookies.size}")
+        cookieStore[host] = cookies
+        saveCookiesForHost(host, cookies)
+    }
+
+    fun parseCookieString(cookieString: String, host: String): List<Cookie> {
+        Log.d(TAG, "🔄 Parsing cookie string for $host: $cookieString")
+        return cookieString.split(";").mapNotNull { pair ->
+            val parts = pair.split("=", limit = 2)
+            if (parts.size == 2) {
+                try {
+                    Cookie.Builder()
+                        .name(parts[0].trim())
+                        .value(parts[1].trim())
+                        .domain(host)
+                        .build()
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Error parsing cookie pair", e)
+                    null
+                }
+            } else null
+        }
+    }
+
+    suspend fun fetchGroupId(): Int? = withContext(Dispatchers.IO) {
+        val client = okHttpClient
+        val request = Request.Builder().url("https://student.petrsu.ru/profile/index").build()
+        return@withContext try {
+            val response = client.newCall(request).execute()
+            if (response.isSuccessful) {
+                val html = response.body?.string()
+                html?.let { parseGroupId(it) }
+            } else null
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ fetchGroupId error", e)
+            null
+        }
+    }
+
+    private fun parseGroupId(html: String): Int? {
+        val doc = Jsoup.parse(html)
+        val p = doc.select("p:has(strong:containsOwn(Группа))").firstOrNull()
+        p?.text()?.let {
+            val match = Regex("\\b\\d{4,}\\b").find(it)
+            return match?.value?.toIntOrNull()
+        }
+        return null
+    }
+
+    fun logout(host: String) {
+        Log.d(TAG, "🚪 Logout for $host")
+        cookieStore.remove(host)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(getCookiesKey(host))
+            .apply()
+        CookieManager.getInstance().removeAllCookies(null)
+    }
+}

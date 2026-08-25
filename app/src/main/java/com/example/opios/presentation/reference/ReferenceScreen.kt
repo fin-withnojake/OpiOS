@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.example.opios.data.local.AppDatabase
+import com.example.opios.data.network.AuthManager
 import com.example.opios.data.repository.ReferenceRepository
 import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.reference.common.FilterDialog
@@ -31,6 +32,7 @@ import com.example.opios.presentation.reference.sections.LinksSection
 import com.example.opios.presentation.reference.forms.WorkForm
 import com.example.opios.presentation.reference.sections.WorksSection
 import com.example.opios.presentation.reference.sections.ArchiveSection
+import com.example.opios.presentation.reference.common.SyncErrorSnackbar
 
 @Composable
 fun ReferenceScreen() {
@@ -42,8 +44,9 @@ fun ReferenceScreen() {
         linkDao = db.linkDao(),
         courseDao = db.courseDao()
     )
+    val authManager = AuthManager(application)
     val viewModel = remember {
-        ReferenceViewModel(application, repository)
+        ReferenceViewModel(application, repository, authManager)
     }
     val uiState by viewModel.uiState.collectAsState()
 
@@ -52,7 +55,6 @@ fun ReferenceScreen() {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // ---- Верхняя панель ----
         when {
             uiState.currentSection == null -> {
                 AppTopBar(title = "Справочник", actions = {})
@@ -132,6 +134,23 @@ fun ReferenceScreen() {
                     onBack = viewModel::navigateBack,
                     actions = {
                         Row {
+                            IconButton(
+                                onClick = { viewModel.syncMoodleCourses() },
+                                enabled = !uiState.isSyncingMoodle
+                            ) {
+                                if (uiState.isSyncingMoodle) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Sync,
+                                        contentDescription = "Синхронизировать с Moodle"
+                                    )
+                                }
+                            }
                             IconButton(onClick = viewModel::openCourseFilter) {
                                 Icon(
                                     Icons.Default.FilterList,
@@ -175,7 +194,6 @@ fun ReferenceScreen() {
             }
         }
 
-        // ---- Контент ----
         when {
             uiState.currentSection == null -> {
                 MainSectionsList(sections) { sectionId ->
@@ -187,7 +205,8 @@ fun ReferenceScreen() {
                 WorkForm(
                     initialWork = workToEdit,
                     onSave = viewModel::saveWork,
-                    onCancel = viewModel::cancelWorkForm
+                    onCancel = viewModel::cancelWorkForm,
+                    subjects = viewModel.getSubjectsFromWorks()
                 )
             }
             uiState.currentSection == "works" -> {
@@ -206,7 +225,8 @@ fun ReferenceScreen() {
                 LinkForm(
                     initialLink = linkToEdit,
                     onSave = viewModel::saveLink,
-                    onCancel = viewModel::cancelLinkForm
+                    onCancel = viewModel::cancelLinkForm,
+                    subjects = viewModel.getSubjectsFromLinks()
                 )
             }
             uiState.currentSection == "links" -> {
@@ -228,16 +248,24 @@ fun ReferenceScreen() {
                 CourseForm(
                     initialCourse = courseToEdit,
                     onSave = viewModel::saveCourse,
-                    onCancel = viewModel::cancelCourseForm
+                    onCancel = viewModel::cancelCourseForm,
+                    subjects = viewModel.getSubjectsFromCourses()
                 )
             }
             uiState.currentSection == "courses" -> {
+                if (uiState.moodleSyncError != null) {
+                    SyncErrorSnackbar(
+                        message = uiState.moodleSyncError!!,
+                        onDismiss = { /* можно очистить ошибку, но пока просто показываем */ }
+                    )
+                }
                 CoursesSection(
                     courses = uiState.courses,
                     filterSubject = uiState.filterCourseSubject,
                     onEdit = viewModel::editCourse,
                     onDeleteRequest = viewModel::requestDeleteCourse,
-                    visibilityStates = uiState.courseVisibilityStates
+                    visibilityStates = uiState.courseVisibilityStates,
+                    isSyncing = uiState.isSyncingMoodle
                 )
             }
             uiState.currentSection == "archive" -> {
@@ -261,9 +289,15 @@ fun ReferenceScreen() {
             }
         }
 
-        // ---- Диалоги ----
         if (uiState.showFilterDialog) {
             val isWorks = uiState.currentSection == "works"
+            val subjects = if (isWorks) {
+                viewModel.getSubjectsFromWorks()
+            } else {
+                viewModel.getSubjectsFromLinks()
+            }
+            val workTypes = viewModel.getWorkTypes()
+
             FilterDialog(
                 showWorkType = isWorks,
                 showSubject = isWorks,
@@ -281,7 +315,9 @@ fun ReferenceScreen() {
                         uiState.tempFilterLinkSubject
                     )
                 },
-                onDismiss = viewModel::dismissFilter
+                onDismiss = viewModel::dismissFilter,
+                workTypes = workTypes,
+                subjects = subjects
             )
         }
 
@@ -290,11 +326,14 @@ fun ReferenceScreen() {
                 currentSubject = uiState.tempFilterCourseSubject,
                 onSubjectChange = viewModel::setTempFilterCourseSubject,
                 onApply = { viewModel.applyCourseFilter(uiState.tempFilterCourseSubject) },
-                onDismiss = viewModel::dismissCourseFilter
+                onDismiss = viewModel::dismissCourseFilter,
+                subjects = viewModel.getSubjectsFromCourses()
             )
         }
 
         if (uiState.showArchiveFilterDialog) {
+            val subjects = viewModel.getSubjectsFromWorks()
+            val workTypes = viewModel.getWorkTypes()
             FilterDialog(
                 showWorkType = true,
                 showSubject = true,
@@ -311,7 +350,9 @@ fun ReferenceScreen() {
                         uiState.tempArchiveFilterSubject
                     )
                 },
-                onDismiss = viewModel::dismissArchiveFilter
+                onDismiss = viewModel::dismissArchiveFilter,
+                workTypes = workTypes,
+                subjects = subjects
             )
         }
 

@@ -9,18 +9,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.opios.presentation.common.theme.AppDimens
-import com.example.opios.presentation.reference.ReferenceMockData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterSubjectDialog(
+    subjects: List<String>,              // реальные предметы из БД
     currentSubject: String?,
     onSubjectChange: (String?) -> Unit,
     onApply: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var subjectExpanded by remember { mutableStateOf(false) }
-    val subjects = listOf(null) + ReferenceMockData.getSubjects()
+    val subjectOptions = listOf(null) + subjects
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -57,7 +57,7 @@ fun FilterSubjectDialog(
                         expanded = subjectExpanded,
                         onDismissRequest = { subjectExpanded = false }
                     ) {
-                        subjects.forEach { subject ->
+                        subjectOptions.forEach { subject ->
                             DropdownMenuItem(
                                 text = { Text(subject ?: "Все предметы") },
                                 onClick = {

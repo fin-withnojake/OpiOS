@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.opios.presentation.reference.ReferenceMockData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -16,6 +15,8 @@ fun FilterDialog(
     showWorkType: Boolean,
     showSubject: Boolean,
     showLinkSubject: Boolean,
+    workTypes: List<String>,            // реальные типы из БД
+    subjects: List<String>,             // реальные предметы из БД
     currentWorkType: String?,
     currentSubject: String?,
     currentLinkSubject: String?,
@@ -25,8 +26,8 @@ fun FilterDialog(
     onApply: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val workTypes = listOf(null) + ReferenceMockData.getWorkTypes()
-    val subjects = listOf(null) + ReferenceMockData.getSubjects()
+    val workTypeOptions = listOf(null) + workTypes
+    val subjectOptions = listOf(null) + subjects
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -48,7 +49,7 @@ fun FilterDialog(
                 if (showWorkType) {
                     FilterDropdown(
                         label = "Тип работы",
-                        options = workTypes,
+                        options = workTypeOptions,
                         displayName = { it ?: "Все типы" },
                         selected = currentWorkType,
                         onSelect = onWorkTypeChange
@@ -59,7 +60,7 @@ fun FilterDialog(
                 if (showSubject) {
                     FilterDropdown(
                         label = "Предмет",
-                        options = subjects,
+                        options = subjectOptions,
                         displayName = { it ?: "Все предметы" },
                         selected = currentSubject,
                         onSelect = onSubjectChange
@@ -70,7 +71,7 @@ fun FilterDialog(
                 if (showLinkSubject) {
                     FilterDropdown(
                         label = "Предмет",
-                        options = subjects,
+                        options = subjectOptions,
                         displayName = { it ?: "Все предметы" },
                         selected = currentLinkSubject,
                         onSelect = onLinkSubjectChange
