@@ -194,31 +194,5 @@ fun AppSettingsSection(
                 }
             }
         }
-
-        // --- ГРУППА ПОЛЬЗОВАТЕЛЯ (только отображение) ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = AppDimens.paddingSmall),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Group,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp).padding(end = 8.dp),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Группа пользователя",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = if (uiState.userGroup.isNotEmpty()) uiState.userGroup else "Не выбрана",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
