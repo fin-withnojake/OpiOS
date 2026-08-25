@@ -3,6 +3,7 @@ package com.example.opios.data.network
 import android.content.Context
 import android.util.Log
 import android.webkit.CookieManager
+import com.example.opios.data.models.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -171,6 +172,70 @@ class AuthManager(private val context: Context) {
         Log.d(TAG, "🍪 Cookies for $host: $cookies")
     }
 
+    // Добавляем в конец класса AuthManager (перед companion object, но можно в любом месте)
+
+    suspend fun fetchUserProfile(): UserProfile? = withContext(Dispatchers.IO) {
+        val client = okHttpClient
+        val request = Request.Builder().url("https://student.petrsu.ru/profile/index").build()
+        try {
+            val response = client.newCall(request).execute()
+            if (response.isSuccessful) {
+                val html = response.body?.string()
+                html?.let { parseUserProfile(it) }
+            } else null
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ fetchUserProfile error", e)
+            null
+        }
+    }
+
+    private fun parseUserProfile(html: String): UserProfile? {
+        val doc = Jsoup.parse(html)
+        // Ищем все <li>, внутри которых есть <p><strong>...</strong>
+        val items = doc.select("li:has(p > strong)")
+        val map = mutableMapOf<String, String>()
+
+        for (item in items) {
+            val p = item.selectFirst("p")
+            if (p != null) {
+                val strong = p.selectFirst("strong")
+                if (strong != null) {
+                    val key = strong.text().trim()
+                    // Значение — собственный текст параграфа (после strong)
+                    var value = p.ownText().trim()
+                    // Если ownText пуст (иногда значение может быть внутри другого тега),
+                    // берём весь текст без содержимого strong
+                    if (value.isEmpty()) {
+                        value = p.text().replace(strong.text(), "").trim()
+                    }
+                    map[key] = value
+                }
+            }
+        }
+
+        return try {
+            UserProfile(
+                firstName = map["Имя"] ?: "",
+                lastName = map["Фамилия"] ?: "",
+                patronymic = map["Отчество"] ?: "",
+                gender = map["Пол"] ?: "",
+                birthDate = map["Дата рождения"] ?: "",
+                militaryStatus = map["Отношение к ВС"] ?: "",
+                recordBookNumber = map["Номер зачетной книжки"] ?: "",
+                group = map["Группа"] ?: "",
+                status = map["Статус"] ?: "",
+                enrollmentCategory = map["Категория зачисления"] ?: "",
+                institute = map["Институт"] ?: "",
+                educationalProgram = map["Образовательная программа"] ?: "",
+                studyForm = map["Форма обучения"] ?: "",
+                admissionYear = map["Год поступления"] ?: "",
+                currentYearOfStudy = map["Год обучения в настоящий момент"] ?: ""
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Error building UserProfile", e)
+            null
+        }
+    }
 
     // Очистка токенов Google Drive должна быть реализована в PreferencesManager,
     // так как они хранятся отдельно от кук.

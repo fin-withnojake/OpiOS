@@ -1,5 +1,7 @@
 package com.example.opios.presentation.settings
 
+import com.example.opios.data.models.UserProfile
+
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val notificationsEnabled: Boolean = true,
@@ -17,5 +19,6 @@ data class SettingsUiState(
     val moodleAccountConnected: Boolean = false,
     val lastSyncTime: String = "",
     val isWidgetsScreen: Boolean = false,
-    val isGroupLoading: Boolean = false
+    val isGroupLoading: Boolean = false,
+    val userProfile: UserProfile? = null
 )

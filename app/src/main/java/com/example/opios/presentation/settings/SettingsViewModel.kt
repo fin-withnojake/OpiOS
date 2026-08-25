@@ -247,4 +247,22 @@ class SettingsViewModel(
             throw IllegalArgumentException("Unknown ViewModel class")
         }
     }
+
+    fun refreshUserProfile() {
+        viewModelScope.launch {
+            val profile = authManager.fetchUserProfile()
+            if (profile != null) {
+                _uiState.update { it.copy(userProfile = profile) }
+                // Если группа из профиля отличается от сохранённой, обновляем
+                if (profile.group.isNotBlank() && profile.group != prefs.getGroup()) {
+                    prefs.setGroup(profile.group)
+                    profile.group.toIntOrNull()?.let { prefs.setGroupId(it) }
+                    _uiState.update { it.copy(userGroup = profile.group) }
+                }
+                Log.d("SettingsVM", "User profile loaded: ${profile.lastName} ${profile.firstName}")
+            } else {
+                Log.w("SettingsVM", "Failed to load user profile")
+            }
+        }
+    }
 }

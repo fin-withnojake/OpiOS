@@ -122,6 +122,7 @@ fun MainScreen(
                     onLoginSuccess = {
                         settingsViewModel.connectVuzAccount()
                         settingsViewModel.refreshGroupFromProfile()
+                        settingsViewModel.refreshUserProfile()
                         navController.popBackStack()
                     },
                     onBack = { navController.popBackStack() }
