@@ -63,19 +63,31 @@ fun AuthWebViewScreen(
                                 Log.d(TAG, "onPageFinished: $url")
 
                                 if (!loginHandled && url != null) {
+                                    // Успешный вход, если мы на странице вуза (student.petrsu.ru) и не на странице логина или логаута
                                     val isSuccess = when {
                                         url.contains(successUrlPattern) -> true
                                         url.startsWith("https://moodle2.petrsu.ru") && !url.contains("login") -> true
-                                        url.startsWith("https://student.petrsu.ru") && (url.contains("profile/index") || url.contains("main/index")) -> true
+                                        url.startsWith("https://student.petrsu.ru")
+                                                && !url.contains("/auth/login")
+                                                && !url.contains("/logout") -> true
                                         else -> false
                                     }
                                     if (isSuccess) {
                                         loginHandled = true
                                         val cookieString = cookieManager.getCookie(url)
-                                        Log.d(TAG, "Cookies: $cookieString")
+                                        Log.d(TAG, "Cookies for $url: $cookieString")
                                         if (!cookieString.isNullOrEmpty()) {
                                             val cookies = authManager.parseCookieString(cookieString, host)
                                             authManager.setCookies(cookies, host)
+                                        } else {
+                                            // Если куки не получили для этого URL, попробуем получить для основного домена
+                                            val baseUrl = "https://$host"
+                                            val fallbackCookies = cookieManager.getCookie(baseUrl)
+                                            Log.d(TAG, "Fallback cookies for $baseUrl: $fallbackCookies")
+                                            if (!fallbackCookies.isNullOrEmpty()) {
+                                                val cookies = authManager.parseCookieString(fallbackCookies, host)
+                                                authManager.setCookies(cookies, host)
+                                            }
                                         }
                                         onLoginSuccess()
                                     }

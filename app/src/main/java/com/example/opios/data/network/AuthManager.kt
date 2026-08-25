@@ -38,6 +38,9 @@ class AuthManager(private val context: Context) {
 
     companion object {
         private const val PREFS_NAME = "auth_prefs"
+        // Хосты для разных сервисов (при необходимости уточните домены)
+        private const val HOST_VUZ = "student.petrsu.ru"
+        private const val HOST_MOODLE = "moodle.petrsu.ru"   // Замените на актуальный домен Moodle
     }
 
     private fun getCookiesKey(host: String) = "cookies_$host"
@@ -137,6 +140,20 @@ class AuthManager(private val context: Context) {
             .edit()
             .remove(getCookiesKey(host))
             .apply()
+        // Удаляем куки WebView для этого хоста (если есть)
         CookieManager.getInstance().removeAllCookies(null)
     }
+
+    // ----- Методы для очистки конкретных аккаунтов (куки) -----
+
+    fun clearVuzCookies() {
+        logout(HOST_VUZ)
+    }
+
+    fun clearMoodleCookies() {
+        logout(HOST_MOODLE)
+    }
+
+    // Очистка токенов Google Drive должна быть реализована в PreferencesManager,
+    // так как они хранятся отдельно от кук.
 }

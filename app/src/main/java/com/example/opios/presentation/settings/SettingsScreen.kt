@@ -94,8 +94,11 @@ private fun MainSettingsContent(
         driveConnected = uiState.driveAccountConnected,
         moodleConnected = uiState.moodleAccountConnected,
         onVuzClick = onOpenAuth,
-        onDriveClick = { /* заглушка */ },
-        onMoodleClick = onOpenMoodleAuth
+        onDriveClick = { /* заглушка */ },    // позже можно добавить привязку Drive
+        onMoodleClick = onOpenMoodleAuth,
+        onUnlinkVuz = viewModel::unlinkVuzAccount,
+        onUnlinkDrive = viewModel::unlinkDriveAccount,
+        onUnlinkMoodle = viewModel::unlinkMoodleAccount
     )
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
@@ -104,7 +107,6 @@ private fun MainSettingsContent(
         onThemeChange = viewModel::setThemeMode,
         onNotificationsToggle = viewModel::setNotificationsEnabled,
         onRemindTimeChange = viewModel::setRemindTime
-        // Параметры onRefreshGroup и onSelectGroup удалены
     )
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
