@@ -20,5 +20,6 @@ data class SettingsUiState(
     val lastSyncTime: String = "",
     val isWidgetsScreen: Boolean = false,
     val isGroupLoading: Boolean = false,
-    val userProfile: UserProfile? = null
+    val userProfile: UserProfile? = null,
+    val semesters: Map<Int, List<String>> = emptyMap()
 )

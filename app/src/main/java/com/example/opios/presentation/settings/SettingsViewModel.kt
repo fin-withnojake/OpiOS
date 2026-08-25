@@ -265,4 +265,15 @@ class SettingsViewModel(
             }
         }
     }
+
+    // Добавляем в класс SettingsViewModel
+
+    fun loadSemesters() {
+        viewModelScope.launch {
+            val semesters = authManager.fetchSemesters()
+            _uiState.update { it.copy(semesters = semesters) }
+            Log.d("SettingsVM", "Semesters loaded: ${semesters.keys}")
+        }
+    }
+
 }

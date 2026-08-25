@@ -239,4 +239,55 @@ class AuthManager(private val context: Context) {
 
     // Очистка токенов Google Drive должна быть реализована в PreferencesManager,
     // так как они хранятся отдельно от кук.
+
+    // В конец класса AuthManager
+
+    suspend fun fetchSemesters(): Map<Int, List<String>> = withContext(Dispatchers.IO) {
+        val client = okHttpClient
+        val request = Request.Builder().url("https://student.petrsu.ru/profile/results-eduprogram").build()
+        try {
+            val response = client.newCall(request).execute()
+            if (response.isSuccessful) {
+                val html = response.body?.string()
+                html?.let { parseSemesters(it) } ?: emptyMap()
+            } else emptyMap()
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ fetchSemesters error", e)
+            emptyMap()
+        }
+    }
+
+    private fun parseSemesters(html: String): Map<Int, List<String>> {
+        val doc = Jsoup.parse(html)
+        val table = doc.select("table.table").first() ?: return emptyMap()
+        val rows = table.select("tbody tr")
+        val semesters = mutableMapOf<Int, MutableSet<String>>()
+        var currentSemester: Int? = null
+
+        for (row in rows) {
+            val cells = row.select("td")
+            if (cells.isEmpty()) continue
+
+            // Номер семестра – в первой ячейке (может быть с rowspan или пустой)
+            val semesterCell = cells.firstOrNull()
+            val semesterText = semesterCell?.text()?.trim()
+            if (!semesterText.isNullOrEmpty() && semesterText.matches(Regex("\\d+"))) {
+                currentSemester = semesterText.toInt()
+            }
+
+            // Если семестр не определён – пропускаем строку (обычно не бывает)
+            if (currentSemester == null) continue
+
+            // Дисциплина – четвёртая ячейка (индекс 3)
+            val disciplineCell = cells.getOrNull(3)
+            val discipline = disciplineCell?.text()?.trim()
+            if (!discipline.isNullOrEmpty()) {
+                semesters.getOrPut(currentSemester) { mutableSetOf() }.add(discipline)
+            }
+        }
+
+        // Преобразуем Set в List
+        return semesters.mapValues { it.value.toList() }
+    }
+
 }

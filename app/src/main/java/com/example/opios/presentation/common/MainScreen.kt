@@ -123,6 +123,7 @@ fun MainScreen(
                         settingsViewModel.connectVuzAccount()
                         settingsViewModel.refreshGroupFromProfile()
                         settingsViewModel.refreshUserProfile()
+                        settingsViewModel.loadSemesters()
                         navController.popBackStack()
                     },
                     onBack = { navController.popBackStack() }
