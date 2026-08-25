@@ -27,7 +27,6 @@ class ServicesViewModel(
 
     private val _currentView = MutableStateFlow<ServiceView>(ServiceView.Main)
     val currentView: StateFlow<ServiceView> = _currentView.asStateFlow()
-
     private val _selectedTeacher = MutableStateFlow<Teacher?>(null)
     val selectedTeacher: StateFlow<Teacher?> = _selectedTeacher.asStateFlow()
 
@@ -126,12 +125,17 @@ class ServicesViewModel(
         _currentView.value = ServiceView.GroupmateDetail
     }
 
+    fun showProfileDetail() {
+        _currentView.value = ServiceView.ProfileDetail
+    }
+
     fun goBack() {
         when (_currentView.value) {
             ServiceView.TeachersList, ServiceView.GroupmatesList -> showMainView()
             ServiceView.TeacherDetail -> showTeachersList()
             ServiceView.GroupmateDetail -> showGroupmatesList()
-            else -> { /* ничего */ }
+            ServiceView.ProfileDetail -> showMainView()
+            else -> { /* ничего не делаем */ }
         }
     }
 
@@ -144,5 +148,6 @@ enum class ServiceView {
     TeachersList,
     TeacherDetail,
     GroupmatesList,
-    GroupmateDetail
+    GroupmateDetail,
+    ProfileDetail
 }

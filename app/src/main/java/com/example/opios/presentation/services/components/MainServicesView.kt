@@ -11,13 +11,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.opios.data.models.UserProfile
 import com.example.opios.presentation.common.components.AppCard
 import com.example.opios.presentation.common.theme.AppDimens
+import com.example.opios.presentation.services.sections.AboutMeSection
 
 @Composable
 fun MainServicesView(
     onTeachersClick: () -> Unit,
-    onGroupmatesClick: () -> Unit
+    onGroupmatesClick: () -> Unit,
+    onAboutMeClick: () -> Unit,
+    profile: UserProfile? = null
 ) {
     Column(
         modifier = Modifier
@@ -58,6 +62,16 @@ fun MainServicesView(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
+
+                // Карточка "О себе" – на всю ширину
+                AboutMeSection(
+                    profile = profile,
+                    onClick = onAboutMeClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
             }
         }
 

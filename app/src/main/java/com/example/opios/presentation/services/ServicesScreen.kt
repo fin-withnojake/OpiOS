@@ -19,24 +19,27 @@ import com.example.opios.presentation.common.AppTopBar
 import com.example.opios.presentation.common.Screen
 import com.example.opios.presentation.services.components.MainServicesView
 import com.example.opios.presentation.services.components.TeachersWithTabs
-import com.example.opios.presentation.services.sections.GroupmateDetailSection
-import com.example.opios.presentation.services.sections.GroupmatesSection
-import com.example.opios.presentation.services.sections.TeacherDetailSection
+import com.example.opios.presentation.services.sections.*
+import com.example.opios.presentation.settings.SettingsViewModel
 
 @Composable
 fun ServicesScreen(
     navController: NavController,
+    settingsViewModel: SettingsViewModel,
     viewModel: ServicesViewModel = viewModel(
         factory = ServicesViewModelFactory(
             repository = ServicesRepository(
                 teacherDao = AppDatabase.getInstance(LocalContext.current).teacherDao(),
                 groupMateDao = AppDatabase.getInstance(LocalContext.current).groupMateDao(),
-                scheduleEntryDao = AppDatabase.getInstance(LocalContext.current).scheduleEntryDao() // добавлен
+                scheduleEntryDao = AppDatabase.getInstance(LocalContext.current).scheduleEntryDao()
             ),
             preferences = PreferencesManager(LocalContext.current)
         )
     )
 ) {
+    val settingsUiState by settingsViewModel.uiState.collectAsState()
+    val profile = settingsUiState.userProfile
+
     BackHandler(enabled = true) {
         viewModel.goBack()
     }
@@ -64,7 +67,9 @@ fun ServicesScreen(
                 )
                 MainServicesView(
                     onTeachersClick = { viewModel.showTeachersList() },
-                    onGroupmatesClick = { viewModel.showGroupmatesList() }
+                    onGroupmatesClick = { viewModel.showGroupmatesList() },
+                    onAboutMeClick = { viewModel.showProfileDetail() },
+                    profile = profile
                 )
             }
             ServiceView.TeachersList -> {
@@ -110,6 +115,17 @@ fun ServicesScreen(
                 selectedGroupmate?.let {
                     GroupmateDetailSection(groupmate = it)
                 }
+            }
+            ServiceView.ProfileDetail -> {
+                AppTopBar(
+                    title = "О себе",
+                    onBack = { viewModel.goBack() }
+                )
+                AboutMeSection(
+                    profile = profile,
+                    isCompact = false,
+                    onClick = null
+                )
             }
         }
     }

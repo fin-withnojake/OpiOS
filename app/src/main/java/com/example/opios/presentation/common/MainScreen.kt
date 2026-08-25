@@ -61,7 +61,7 @@ fun MainScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Schedule.route,
+            startDestination = Screen.Services.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { fadeEnterTransition() },
             exitTransition = { fadeExitTransition() },
@@ -94,7 +94,7 @@ fun MainScreen(
                 startDestination = "services_main"
             ) {
                 composable("services_main") {
-                    ServicesScreen(navController = navController)
+                    ServicesScreen(navController = navController, settingsViewModel = settingsViewModel)
                 }
             }
 
