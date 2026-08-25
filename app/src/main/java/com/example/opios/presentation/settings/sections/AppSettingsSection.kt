@@ -2,7 +2,6 @@ package com.example.opios.presentation.settings.sections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,11 +14,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,15 +49,13 @@ fun AppSettingsSection(
     uiState: SettingsUiState,
     onThemeChange: (ThemeMode) -> Unit,
     onNotificationsToggle: (Boolean) -> Unit,
-    onRemindTimeChange: (RemindTime) -> Unit,
-    onRefreshGroup: () -> Unit,
-    onSelectGroup: (Int, String) -> Unit
+    onRemindTimeChange: (RemindTime) -> Unit
 ) {
     var themeExpanded by remember { mutableStateOf(false) }
     var remindExpanded by remember { mutableStateOf(false) }
-    var showGroupDialog by remember { mutableStateOf(false) }
 
     SettingsGroup(title = "Настройки приложения") {
+        // --- Выбор темы ---
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -127,6 +121,7 @@ fun AppSettingsSection(
             }
         }
 
+        // --- Уведомления ---
         SettingsSwitchItem(
             label = "Уведомления",
             checked = uiState.notificationsEnabled,
@@ -134,6 +129,7 @@ fun AppSettingsSection(
             icon = Icons.Filled.Notifications
         )
 
+        // --- Время напоминания ---
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,6 +195,7 @@ fun AppSettingsSection(
             }
         }
 
+        // --- ГРУППА ПОЛЬЗОВАТЕЛЯ (только отображение) ---
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -217,78 +214,10 @@ fun AppSettingsSection(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-
             Text(
                 text = if (uiState.userGroup.isNotEmpty()) uiState.userGroup else "Не выбрана",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = AppDimens.paddingSmall)
-            )
-
-            if (uiState.vuzAccountConnected) {
-                Box(modifier = Modifier.wrapContentSize(Alignment.CenterEnd)) {
-                    if (uiState.isGroupLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        TextButton(
-                            onClick = onRefreshGroup,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Обновить группу",
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Обновить")
-                        }
-                    }
-                }
-            } else {
-                TextButton(
-                    onClick = { showGroupDialog = true },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text("Выбрать")
-                }
-            }
-        }
-
-        if (showGroupDialog) {
-            AlertDialog(
-                onDismissRequest = { showGroupDialog = false },
-                title = { Text("Выберите группу") },
-                text = {
-                    val mockGroups = (22100..22120).map { it.toString() }
-                    Column {
-                        mockGroups.forEach { group ->
-                            TextButton(
-                                onClick = {
-                                    val groupId = group.toIntOrNull() ?: 0
-                                    if (groupId > 0) {
-                                        onSelectGroup(groupId, group)
-                                    }
-                                    showGroupDialog = false
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(text = group, modifier = Modifier.padding(vertical = 4.dp))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showGroupDialog = false }) {
-                        Text("Отмена")
-                    }
-                }
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

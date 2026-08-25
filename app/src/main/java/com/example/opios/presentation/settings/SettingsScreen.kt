@@ -103,9 +103,8 @@ private fun MainSettingsContent(
         uiState = uiState,
         onThemeChange = viewModel::setThemeMode,
         onNotificationsToggle = viewModel::setNotificationsEnabled,
-        onRemindTimeChange = viewModel::setRemindTime,
-        onRefreshGroup = viewModel::refreshGroupFromProfile,
-        onSelectGroup = viewModel::selectGroup
+        onRemindTimeChange = viewModel::setRemindTime
+        // Параметры onRefreshGroup и onSelectGroup удалены
     )
     Spacer(modifier = Modifier.height(AppDimens.paddingMedium))
 
