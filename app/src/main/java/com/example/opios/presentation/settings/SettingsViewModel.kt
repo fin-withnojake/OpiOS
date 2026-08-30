@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.opios.data.local.PreferencesManager
 import com.example.opios.data.network.AuthManager
+import com.example.opios.data.repository.MarksRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,8 @@ import java.util.Locale
 
 class SettingsViewModel(
     private val prefs: PreferencesManager,
-    private val authManager: AuthManager
+    private val authManager: AuthManager,
+    private val marksRepository: MarksRepository  // добавлено
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -224,6 +226,8 @@ class SettingsViewModel(
         prefs.setLastSyncTime(now)
         _uiState.update { it.copy(lastSyncTime = now) }
         Log.d("SettingsVM", "Force sync executed at $now")
+        // Запускаем синхронизацию заново
+        loadSemesters()
     }
 
     // --- Онбординг ---
@@ -237,23 +241,25 @@ class SettingsViewModel(
 
     class Factory(
         private val prefs: PreferencesManager,
-        private val authManager: AuthManager
+        private val authManager: AuthManager,
+        private val marksRepository: MarksRepository  // добавлено
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-                return SettingsViewModel(prefs, authManager) as T
+                return SettingsViewModel(prefs, authManager, marksRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
     }
+
+    // --- Профиль и семестры ---
 
     fun refreshUserProfile() {
         viewModelScope.launch {
             val profile = authManager.fetchUserProfile()
             if (profile != null) {
                 _uiState.update { it.copy(userProfile = profile) }
-                // Если группа из профиля отличается от сохранённой, обновляем
                 if (profile.group.isNotBlank() && profile.group != prefs.getGroup()) {
                     prefs.setGroup(profile.group)
                     profile.group.toIntOrNull()?.let { prefs.setGroupId(it) }
@@ -266,14 +272,13 @@ class SettingsViewModel(
         }
     }
 
-    // Добавляем в класс SettingsViewModel
-
     fun loadSemesters() {
         viewModelScope.launch {
             val semesters = authManager.fetchSemesters()
             _uiState.update { it.copy(semesters = semesters) }
             Log.d("SettingsVM", "Semesters loaded: ${semesters.keys}")
+            // Синхронизируем с БД зачётки
+            marksRepository.syncSemestersFromMap(semesters)
         }
     }
-
 }

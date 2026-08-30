@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,27 +50,28 @@ import com.example.opios.presentation.common.theme.getColorForGrade
 import com.example.opios.presentation.marks.sections.SubjectDetailScreen
 
 @Composable
-fun MarksScreen() {
-    val currentSemesterKey = "spring2025"
-    var selectedSemester by remember {
-        mutableStateOf(
-            mockSemesters.find { it.key == currentSemesterKey } ?: mockSemesters.firstOrNull()
-        )
-    }
-    var expandedSemester by remember { mutableStateOf(false) }
+fun MarksScreen(
+    viewModel: MarksViewModel
+) {
+    val uiState by viewModel.uiState.collectAsState()
 
+    // Локальное состояние для UI-эффектов (анимация, выбор семестра)
+    var expandedSemester by remember { mutableStateOf(false) }
     var selectedSubject by remember { mutableStateOf<Subject?>(null) }
     var isClosing by remember { mutableStateOf(false) }
     var lastSubject by remember { mutableStateOf<Subject?>(null) }
 
     val listState = rememberLazyListState()
 
+    // Обработка назад из деталей
     BackHandler(enabled = selectedSubject != null) {
         lastSubject = selectedSubject
         selectedSubject = null
         isClosing = true
+        viewModel.closeDetail()
     }
 
+    // Анимация выезда деталей
     val configuration = LocalConfiguration.current
     val screenWidthPx = with(LocalDensity.current) {
         configuration.screenWidthDp.dp.toPx()
@@ -85,6 +87,20 @@ fun MarksScreen() {
         if (offset == screenWidthPx && isClosing) {
             isClosing = false
             lastSubject = null
+        }
+    }
+
+    // Синхронизация выбранного предмета с uiState
+    LaunchedEffect(uiState.selectedSubject) {
+        if (uiState.selectedSubject != null && uiState.isDetailOpen) {
+            selectedSubject = uiState.selectedSubject
+            isClosing = false
+            lastSubject = null
+        } else if (!uiState.isDetailOpen && selectedSubject != null) {
+            // Закрытие из ViewModel (например, через кнопку назад)
+            lastSubject = selectedSubject
+            selectedSubject = null
+            isClosing = true
         }
     }
 
@@ -105,6 +121,7 @@ fun MarksScreen() {
                     lastSubject = selectedSubject
                     selectedSubject = null
                     isClosing = true
+                    viewModel.closeDetail()
                 }
             } else null,
             actions = {
@@ -112,16 +129,19 @@ fun MarksScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
-                    if (selectedSubject == null && !isClosing) {
+                    if (selectedSubject == null && !isClosing && !uiState.isLoading) {
                         TextButton(onClick = { expandedSemester = true }) {
-                            Text(text = selectedSemester?.label ?: "Выберите семестр")
+                            val selectedLabel = uiState.semesters
+                                .find { it.key == uiState.selectedSemesterKey }
+                                ?.label ?: "Выберите семестр"
+                            Text(text = selectedLabel)
                         }
                         DropdownMenu(
                             expanded = expandedSemester,
                             onDismissRequest = { expandedSemester = false }
                         ) {
-                            mockSemesters.forEach { semester ->
-                                val isCurrent = semester.key == currentSemesterKey
+                            uiState.semesters.forEach { semester ->
+                                val isCurrent = semester.key == uiState.selectedSemesterKey
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -130,7 +150,7 @@ fun MarksScreen() {
                                         )
                                     },
                                     onClick = {
-                                        selectedSemester = semester
+                                        viewModel.selectSemester(semester.key)
                                         expandedSemester = false
                                     }
                                 )
@@ -142,70 +162,90 @@ fun MarksScreen() {
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
-            val subjects = selectedSemester?.subjects ?: emptyList()
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = AppDimens.paddingLarge),
-                verticalArrangement = Arrangement.spacedBy(AppDimens.paddingSmall)
-            ) {
-                items(
-                    items = subjects,
-                    key = { it.id }
-                ) { subject ->
-                    val color = subject.scoreForColor?.let { getColorForGrade(it.toString()) } ?: Color.Gray
-                    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                    val alpha = if (isDark) 0.25f else 0.12f
-                    val cardBackground = color.copy(alpha = alpha)
-
-                    AppCard(
-                        onClick = {
-                            isClosing = false
-                            selectedSubject = subject
-                            lastSubject = null
-                        },
-                        modifier = Modifier.padding(vertical = AppDimens.paddingSmall),
-                        containerColor = cardBackground
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = subject.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontSize = 18.sp
-                                )
-                                Text(
-                                    text = subject.examType,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+            when {
+                uiState.isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Загрузка...")
+                    }
+                }
+                uiState.error != null -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "Ошибка: ${uiState.error}")
+                            Button(onClick = { viewModel.loadData() }) {
+                                Text("Повторить")
                             }
-
-                            val displayText = when {
-                                subject.isFinished && subject.grade.contains("Зачтено", ignoreCase = true) -> "✓"
-                                subject.isFinished -> subject.grade
-                                subject.progress > 0f -> subject.currentSum?.let { "%.1f".format(it) } ?: "…"
-                                else -> "…"
-                            }
-
-                            ProgressCircle(
-                                progress = if (subject.isFinished) 1f else subject.progress,
-                                color = color,
-                                text = displayText,
-                                textColor = MaterialTheme.colorScheme.onSurface,
-                                size = 48.dp
-                            )
                         }
                     }
                 }
+                else -> {
+                    val subjects = uiState.subjects
 
-                if (subjects.isEmpty()) {
-                    item {
-                        EmptyStateView()
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = AppDimens.paddingLarge),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.paddingSmall)
+                    ) {
+                        items(
+                            items = subjects,
+                            key = { it.id }
+                        ) { subject ->
+                            val color = subject.scoreForColor?.let { getColorForGrade(it.toString()) } ?: Color.Gray
+                            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+                            val alpha = if (isDark) 0.25f else 0.12f
+                            val cardBackground = color.copy(alpha = alpha)
+
+                            AppCard(
+                                onClick = {
+                                    isClosing = false
+                                    selectedSubject = subject
+                                    lastSubject = null
+                                    viewModel.openSubject(subject)
+                                },
+                                modifier = Modifier.padding(vertical = AppDimens.paddingSmall),
+                                containerColor = cardBackground
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = subject.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontSize = 18.sp
+                                        )
+                                        Text(
+                                            text = subject.examType,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    val displayText = when {
+                                        subject.isFinished && subject.grade.contains("Зачтено", ignoreCase = true) -> "✓"
+                                        subject.isFinished -> subject.grade
+                                        subject.progress > 0f -> subject.currentSum?.let { "%.1f".format(it) } ?: "…"
+                                        else -> "…"
+                                    }
+
+                                    ProgressCircle(
+                                        progress = if (subject.isFinished) 1f else subject.progress,
+                                        color = color,
+                                        text = displayText,
+                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                        size = 48.dp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (subjects.isEmpty()) {
+                            item {
+                                EmptyStateView()
+                            }
+                        }
                     }
                 }
             }
@@ -218,7 +258,7 @@ fun MarksScreen() {
                             translationX = offset
                         }
                         .pointerInput(Unit) {
-                            detectTapGestures { /* поглощаем касания без визуального отклика */ }
+                            detectTapGestures { /* поглощаем касания */ }
                         }
                 ) {
                     SubjectDetailScreen(
@@ -227,6 +267,7 @@ fun MarksScreen() {
                             lastSubject = selectedSubject
                             selectedSubject = null
                             isClosing = true
+                            viewModel.closeDetail()
                         }
                     )
                 }

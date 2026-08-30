@@ -11,23 +11,32 @@ import com.example.opios.data.local.entity.*
 
 @Database(
     entities = [
-        ScheduleEntryEntity::class,
-        TeacherEntity::class,
+        CourseEntity::class,
+        DetailItemEntity::class,
+        GroupEntity::class,
         GroupMateEntity::class,
-        WorkEntity::class,
         LinkEntity::class,
-        CourseEntity::class
+        ScheduleEntryEntity::class,
+        SemesterEntity::class,
+        SubjectEntity::class,
+        TeacherEntity::class,
+        WorkEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun scheduleEntryDao(): ScheduleEntryDao
-    abstract fun teacherDao(): TeacherDao
-    abstract fun groupMateDao(): GroupMateDao
-    abstract fun workDao(): WorkDao
-    abstract fun linkDao(): LinkDao
+
     abstract fun courseDao(): CourseDao
+    abstract fun detailItemDao(): DetailItemDao
+    abstract fun groupDao(): GroupDao
+    abstract fun groupMateDao(): GroupMateDao
+    abstract fun linkDao(): LinkDao
+    abstract fun scheduleEntryDao(): ScheduleEntryDao
+    abstract fun semesterDao(): SemesterDao
+    abstract fun subjectDao(): SubjectDao
+    abstract fun teacherDao(): TeacherDao
+    abstract fun workDao(): WorkDao
 
     companion object {
         private const val DB_NAME = "app_database"

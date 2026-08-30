@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.opios.presentation.auth.AuthWebViewScreen
 import com.example.opios.presentation.common.utils.*
 import com.example.opios.presentation.marks.MarksScreen
+import com.example.opios.presentation.marks.MarksViewModel
 import com.example.opios.presentation.reference.ReferenceScreen
 import com.example.opios.presentation.schedule.ScheduleScreen
 import com.example.opios.presentation.services.ServicesScreen
@@ -44,6 +45,7 @@ sealed class Screen(
 fun MainScreen(
     settingsViewModel: SettingsViewModel,
     authManager: AuthManager,
+    marksViewModel: MarksViewModel,
     onOpenOnboarding: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -61,7 +63,7 @@ fun MainScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Services.route,
+            startDestination = Screen.Reference.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { fadeEnterTransition() },
             exitTransition = { fadeExitTransition() },
@@ -72,7 +74,9 @@ fun MainScreen(
                 route = Screen.Marks.route,
                 startDestination = "marks_main"
             ) {
-                composable("marks_main") { MarksScreen() }
+                composable("marks_main") {
+                    MarksScreen(viewModel = marksViewModel)  // <-- передаём
+                }
             }
 
             navigation(

@@ -2,16 +2,14 @@ package com.example.opios.data.local.entity
 
 import androidx.room.*
 
-@Entity(
-    tableName = "subjects",
-    indices = [Index(value = ["semesterKey", "name"])]
-)
+// SubjectEntity.kt
+@Entity(tableName = "subjects", indices = [Index(value = ["semesterKey", "name"])])
 data class SubjectEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    @PrimaryKey // убрали autoGenerate = true
+    val id: Int,
     val semesterKey: String,
     val name: String,
-    val examType: String? = null, // "Экзамен" / "Зачёт"
+    val examType: String? = null,
     val teacherName: String? = null,
-    val grade: String? = null     // итоговая оценка, если известна
+    val grade: String? = null
 )

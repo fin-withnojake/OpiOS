@@ -11,11 +11,9 @@ interface SemesterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(semesters: List<SemesterEntity>)
 
-    @Query("SELECT * FROM semesters ORDER BY key")
+    @Query("SELECT * FROM semesters")
     suspend fun getAllSemesters(): List<SemesterEntity>
 
-    @Query("SELECT * FROM semesters WHERE key = :semesterKey")
-    suspend fun getSemesterByKey(semesterKey: String): SemesterEntity?
 
     @Query("DELETE FROM semesters")
     suspend fun deleteAll()

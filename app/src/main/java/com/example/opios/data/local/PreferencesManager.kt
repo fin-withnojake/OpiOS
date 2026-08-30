@@ -14,6 +14,10 @@ class PreferencesManager(context: Context) {
     companion object {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_ONBOARDING_PAGE = "onboarding_page"
+        // Аккаунты
+        private const val KEY_VUZ_ACCOUNT_CONNECTED = "vuz_account_connected"
+        private const val KEY_DRIVE_ACCOUNT_CONNECTED = "drive_account_connected"
+        private const val KEY_MOODLE_ACCOUNT_CONNECTED = "moodle_account_connected"
     }
 
     fun isOnboardingCompleted(): Boolean =
@@ -100,23 +104,24 @@ class PreferencesManager(context: Context) {
     fun setHidePastEnabled(enabled: Boolean) =
         prefs.edit().putBoolean(SettingsKeys.HIDE_PAST, enabled).apply()
 
+    // ----- Аккаунты -----
     fun isVuzAccountConnected(): Boolean =
-        prefs.getBoolean(SettingsKeys.VUZ_ACCOUNT_CONNECTED, false)
+        prefs.getBoolean(KEY_VUZ_ACCOUNT_CONNECTED, false)
 
     fun setVuzAccountConnected(connected: Boolean) =
-        prefs.edit().putBoolean(SettingsKeys.VUZ_ACCOUNT_CONNECTED, connected).apply()
+        prefs.edit().putBoolean(KEY_VUZ_ACCOUNT_CONNECTED, connected).apply()
 
     fun isDriveAccountConnected(): Boolean =
-        prefs.getBoolean(SettingsKeys.DRIVE_ACCOUNT_CONNECTED, false)
+        prefs.getBoolean(KEY_DRIVE_ACCOUNT_CONNECTED, false)
 
     fun setDriveAccountConnected(connected: Boolean) =
-        prefs.edit().putBoolean(SettingsKeys.DRIVE_ACCOUNT_CONNECTED, connected).apply()
+        prefs.edit().putBoolean(KEY_DRIVE_ACCOUNT_CONNECTED, connected).apply()
 
     fun isMoodleAccountConnected(): Boolean =
-        prefs.getBoolean(SettingsKeys.MOODLE_ACCOUNT_CONNECTED, false)
+        prefs.getBoolean(KEY_MOODLE_ACCOUNT_CONNECTED, false)
 
     fun setMoodleAccountConnected(connected: Boolean) =
-        prefs.edit().putBoolean(SettingsKeys.MOODLE_ACCOUNT_CONNECTED, connected).apply()
+        prefs.edit().putBoolean(KEY_MOODLE_ACCOUNT_CONNECTED, connected).apply()
 
     fun getLastSyncTime(): String? =
         prefs.getString(SettingsKeys.LAST_SYNC_TIME, null)

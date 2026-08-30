@@ -259,8 +259,14 @@ class AuthManager(private val context: Context) {
 
     private fun parseSemesters(html: String): Map<Int, List<String>> {
         val doc = Jsoup.parse(html)
-        val table = doc.select("table.table").first() ?: return emptyMap()
+        val table = doc.select("table.table-striped.table-hover").first()
+        if (table == null) {
+            Log.d("AuthManager", "Table not found")
+            return emptyMap()
+        }
+        Log.d("AuthManager", "Table found, processing rows")
         val rows = table.select("tbody tr")
+        Log.d("AuthManager", "Total rows: ${rows.size}")
         val semesters = mutableMapOf<Int, MutableSet<String>>()
         var currentSemester: Int? = null
 
@@ -268,26 +274,26 @@ class AuthManager(private val context: Context) {
             val cells = row.select("td")
             if (cells.isEmpty()) continue
 
-            // Номер семестра – в первой ячейке (может быть с rowspan или пустой)
-            val semesterCell = cells.firstOrNull()
-            val semesterText = semesterCell?.text()?.trim()
-            if (!semesterText.isNullOrEmpty() && semesterText.matches(Regex("\\d+"))) {
-                currentSemester = semesterText.toInt()
+            // Проверяем первую ячейку на номер семестра
+            val firstText = cells.first().text().trim()
+            if (firstText.matches(Regex("\\d+"))) {
+                currentSemester = firstText.toInt()
+                Log.d("AuthManager", "Row: semester = $currentSemester")
             }
 
-            // Если семестр не определён – пропускаем строку (обычно не бывает)
+            // Если семестр не определён, пропускаем строку
             if (currentSemester == null) continue
 
-            // Дисциплина – четвёртая ячейка (индекс 3)
-            val disciplineCell = cells.getOrNull(3)
-            val discipline = disciplineCell?.text()?.trim()
-            if (!discipline.isNullOrEmpty()) {
+            // Берём последнюю ячейку как название дисциплины
+            val discipline = cells.last().text().trim()
+            if (discipline.isNotEmpty()) {
+                Log.d("AuthManager", "Row: discipline = '$discipline'")
                 semesters.getOrPut(currentSemester) { mutableSetOf() }.add(discipline)
             }
         }
 
-        // Преобразуем Set в List
-        return semesters.mapValues { it.value.toList() }
+        val result = semesters.mapValues { it.value.toList() }
+        Log.d("AuthManager", "Parsed semesters: ${result.keys} with sizes: ${result.mapValues { it.value.size }}")
+        return result
     }
-
 }

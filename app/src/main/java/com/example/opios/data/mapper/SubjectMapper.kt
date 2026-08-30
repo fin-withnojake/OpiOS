@@ -20,8 +20,8 @@ fun Subject.toEntity(semesterKey: String): SubjectEntity {
         id = id,
         semesterKey = semesterKey,
         name = name,
-        examType = examType,
-        teacherName = teacher,
-        grade = grade
+        examType = examType.ifEmpty { null },   // пустую строку превращаем в null
+        teacherName = teacher.ifEmpty { null }, // пустую строку превращаем в null
+        grade = grade.ifEmpty { null }          // пустую строку превращаем в null
     )
 }
